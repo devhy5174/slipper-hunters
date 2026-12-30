@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>슬리퍼 헌터스 · 상품용</title>
+<!-- 인트로 곡은 첫 터치 때 바로 나오게 제일 먼저 받아둔다 -->
+<link rel="preload" as="audio" href="src/audio/cozy-quest.mp3" fetchpriority="high" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <!-- 스타일: base(아레나·HUD·버튼) -> screens(선택 화면 등) -> shop(상점·마이페이지) 순서 유지 -->
+  <link rel="stylesheet" href="src/ui/styles-base.css" />
+  <link rel="stylesheet" href="src/ui/styles-screens.css" />
+  <link rel="stylesheet" href="src/ui/styles-shop.css" />
+</head>
+<body class="job-warrior">
+<main id="app">
+  <section aria-label="슬리퍼 헌터스 게임">
+    <div class="arena" id="arena">
+      <canvas id="gameCanvas" aria-label="조이스틱으로 움직이며 젤리 몬스터를 사냥하는 게임 화면"></canvas>
+      <div class="damage-vignette" id="damageVignette" aria-hidden="true"></div>
+
+      <div class="hud">
+        <div class="hud-top">
+          <div class="hearts" id="hearts"></div>
+          <div class="hud-timer">
+            <div class="timer" id="timer">3:00</div>
+            <span class="wave" id="waveLabel">WAVE 1</span>
+          </div>
+          <div class="hud-btns">
+            <button type="button" class="pause-btn hidden" id="pauseBtn" aria-label="일시정지" title="일시정지">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4.2" height="15" rx="1.4"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.4"/></svg>
+            </button>
+            <button type="button" class="sound-btn" id="bgmBtn" aria-label="배경음악 끄기" aria-pressed="true" title="배경음악 끄기">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9.5 18.2V6.8L19 4.6V16"/>
+                <path d="M9.5 10.2L19 8"/>
+                <circle cx="6.6" cy="18.2" r="2.9" fill="currentColor" stroke="none"/>
+                <circle cx="16.1" cy="16" r="2.9" fill="currentColor" stroke="none"/>
+                <g class="sound-slash">
+                  <path d="M4 4l16 16"/>
+                </g>
+              </svg>
+            </button>
+            <button type="button" class="sound-btn" id="sfxBtn" aria-label="효과음 끄기" aria-pressed="true" title="효과음 끄기">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor" stroke="none"/>
+                <g class="sound-waves">
+                  <path d="M15 9.2a4 4 0 0 1 0 5.6"/>
+                  <path d="M17.4 6.8a7.4 7.4 0 0 1 0 10.4"/>
+                </g>
+                <g class="sound-slash">
+                  <path d="M15.5 9.5l5 5"/>
+                  <path d="M20.5 9.5l-5 5"/>
+                </g>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="hud-mid">
+          <div class="gauges">
+            <span class="level-badge" id="levelBadge">Lv.1</span>
+            <div class="exp-bar" role="img" aria-label="경험치 게이지"><div class="exp-fill" id="expFill"></div></div>
+            <span aria-hidden="true"></span>
+            <div class="stage-progress" id="stageProgress" role="img" aria-label="판 진행도, 왕관 지점에서 보스 등장">
+              <div class="stage-fill" id="stageFill"></div>
+              <span class="stage-boss-mark" aria-hidden="true"><svg viewBox="0 0 40 30" aria-hidden="true"><path d="M3 26 L6 9 L14 18 L20 4 L26 18 L34 9 L37 26 Z" fill="#ffd23e" stroke="#1b1b18" stroke-width="2.6" stroke-linejoin="round"/><circle cx="20" cy="19" r="3.4" fill="#ff4d6d" stroke="#1b1b18" stroke-width="1.7"/></svg></span>
+              <span class="stage-boss-label" aria-hidden="true">보스</span>
+            </div>
+          </div>
+          <div class="hud-side">
+            <span class="stats-pill"><span>처치 <b class="kills-num" id="killCount">0</b></span><span class="stats-sep" aria-hidden="true">·</span><span class="coin-dot" aria-hidden="true"></span><b class="coins-num" id="coinCount" aria-label="이번 판 코인">0</b></span>
+            <span class="combo hidden" id="comboLabel">0 COMBO</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="boss-bar" id="bossBar" aria-hidden="true">
+        <div class="boss-name"><svg viewBox="0 0 40 30" aria-hidden="true"><path d="M3 26 L6 9 L14 18 L20 4 L26 18 L34 9 L37 26 Z" fill="#ffd23e" stroke="#1b1b18" stroke-width="2.4" stroke-linejoin="round"/><circle cx="20" cy="19" r="3.2" fill="#ff4d6d" stroke="#1b1b18" stroke-width="1.6"/></svg><span id="bossName">젤리왕</span></div>
+        <div class="boss-track"><div class="boss-fill" id="bossFill"></div></div>
+      </div>
+      <div class="boss-banner" id="bossBanner" aria-hidden="true">
+        <svg class="banner-crown" viewBox="0 0 40 30" aria-hidden="true"><path d="M3 26 L6 9 L14 18 L20 4 L26 18 L34 9 L37 26 Z" fill="#ffd23e" stroke="#1b1b18" stroke-width="2.4" stroke-linejoin="round"/><circle cx="20" cy="19" r="3.2" fill="#ff4d6d" stroke="#1b1b18" stroke-width="1.6"/></svg>
+        <svg class="banner-star" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 L29.5 17.5 L45 18.5 L33 28.5 L37 43.5 L24 35 L11 43.5 L15 28.5 L3 18.5 L18.5 17.5 Z" fill="#ffd23e" stroke="#1b1b18" stroke-width="2.6" stroke-linejoin="round"/></svg>
+        <div class="banner-title" id="bannerTitle">보스 등장!</div>
+        <span class="banner-sub" id="bannerSub"></span>
+      </div>
+
+
+      <button type="button" class="auto-btn" id="autoBtn" aria-pressed="false" aria-label="자동사냥 켜기">AUTO</button>
+
+      <div class="joystick" id="joystick" role="application" aria-label="이동 조이스틱">
+        <div class="joy-knob" id="joyKnob"></div>
+      </div>
+
+      <div class="skills" role="group" aria-label="공격 스킬">
+        <div class="skills-side">
+          <button type="button" class="skill skill-ult locked" data-skill="ult" aria-label="거대 왕슬리퍼 필살기, 레벨 5 해금" aria-disabled="true">
+            <span class="cd-sweep" aria-hidden="true"></span>
+            <span class="key-hint" aria-hidden="true">6</span>
+            <svg class="skill-icon icon-ult" viewBox="0 0 48 48" aria-hidden="true">
+              <path class="ult-star" d="M24 3 L29.5 17.5 L45 18.5 L33 28.5 L37 43.5 L24 35 L11 43.5 L15 28.5 L3 18.5 L18.5 17.5 Z" fill="#fff8d6" stroke="#1b1b18" stroke-width="2.6" stroke-linejoin="round"/>
+              <path class="ult-moon" d="M34 5 A19 19 0 1 0 43 33 A15 15 0 0 1 34 5 Z" fill="#f4efff" stroke="#1b1b18" stroke-width="2.6" stroke-linejoin="round"/>
+              <path class="ult-bolt" d="M27 3 L10 27 L21 27 L17 45 L38 19 L26 19 Z" fill="#e0f2fe" stroke="#1b1b18" stroke-width="2.6" stroke-linejoin="round"/>
+              <path class="ult-heart" d="M24 42 C10 31 5 23 5 15.5 C5 8.5 10 4 16 4 C20 4 23 6.5 24 9.5 C25 6.5 28 4 32 4 C38 4 43 8.5 43 15.5 C43 23 38 31 24 42 Z" fill="#ffd9ec" stroke="#1b1b18" stroke-width="2.6" stroke-linejoin="round"/>
+              <g class="ult-ico ult-ico-warrior">
+                <path d="M7 30 C4 18 11 7 22 5 C34 3 43 12 41 23 C39 33 31 39 22 39 C14 39 8 37 7 30 Z" fill="#fff8d6" stroke="#1b1b18" stroke-width="2.6" stroke-linejoin="round"/>
+                <path d="M13 24 Q24 15 36 21" fill="none" stroke="#1b1b18" stroke-width="3" stroke-linecap="round"/>
+                <path d="M14 7 L16 1 L22 6 L28 0 L30 8 L25 10 L17 10 Z" fill="#ffd23e" stroke="#1b1b18" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M4 45 Q24 38 44 45" fill="none" stroke="#1b1b18" stroke-width="2.8" stroke-linecap="round"/>
+              </g>
+              <g class="ult-ico ult-ico-archer">
+                <path d="M8 4 L22 34 M24 2 L34 30 M40 5 L44 28" stroke="#0b6e4f" stroke-width="3.4" stroke-linecap="round"/>
+                <path d="M22 34 L14 33 L20 25 Z M34 30 L26 29 L32 21 Z M44 28 L36 27 L42 19 Z" fill="#ffffff" stroke="#1b1b18" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M8 4 L3 12 L12 11 Z M24 2 L19 10 L28 9 Z M40 5 L35 13 L44 12 Z" fill="#ff6bb5" stroke="#1b1b18" stroke-width="1.8" stroke-linejoin="round"/>
+                <path d="M6 43 Q24 37 42 43" fill="none" stroke="#0b6e4f" stroke-width="2.8" stroke-linecap="round"/>
+              </g>
+              <g class="ult-ico ult-ico-bomber">
+                <circle cx="15" cy="31" r="11" fill="#272136" stroke="#1b1b18" stroke-width="2.4"/>
+                <circle cx="35" cy="22" r="9" fill="#272136" stroke="#1b1b18" stroke-width="2.4"/>
+                <path d="M19 21 Q25 13 31 14" fill="none" stroke="#ffd23e" stroke-width="3" stroke-linecap="round"/>
+                <path d="M39 14 Q43 8 47 10" fill="none" stroke="#ffd23e" stroke-width="2.6" stroke-linecap="round"/>
+                <path d="M24 2 L26 8 L32 8.5 L27.5 12 L29 18 L24 14.5 L19 18 L20.5 12 L16 8.5 L22 8 Z" fill="#ffd23e" stroke="#1b1b18" stroke-width="1.8" stroke-linejoin="round"/>
+                <circle cx="11" cy="27" r="3" fill="rgba(255,255,255,.85)"/>
+                <circle cx="32" cy="19" r="2.4" fill="rgba(255,255,255,.85)"/>
+                <path d="M4 45 Q24 39 44 45" fill="none" stroke="#1b1b18" stroke-width="2.8" stroke-linecap="round"/>
+              </g>
+            </svg>
+            <span class="skill-label" id="ultSkillLabel">거대<br />왕슬리퍼</span>
+            <span class="ult-lock" aria-hidden="true">Lv.5 해금</span>
+            <span class="cd-num" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="skill skill-spin" data-skill="spin" aria-label="전사 왕슬리퍼 땅찍기 쓰기">
+            <span class="cd-sweep" aria-hidden="true"></span>
+            <span class="key-hint" aria-hidden="true">5</span>
+            <span class="skill-icon icon-spin" aria-hidden="true"></span>
+            <svg class="skill-icon icon-spinjob" viewBox="0 0 48 48" aria-hidden="true">
+              <g class="spin-ico spin-ico-warrior">
+                <path d="M13 33 C9 22 14 11 24 8 C34 5 42 13 40 23 C38 32 32 38 24 38 C18 38 14 37 13 33 Z" fill="#fff8d6" stroke="#1b1b18" stroke-width="2.6" stroke-linejoin="round"/>
+                <path d="M18 24 Q26 17 35 22" fill="none" stroke="#1b1b18" stroke-width="2.8" stroke-linecap="round"/>
+                <path d="M17 9 L19 2 L24 7 L29 1 L31 9 L27 11 L20 11 Z" fill="#ffd23e" stroke="#1b1b18" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M5 44 Q24 37 43 44" fill="none" stroke="#1b1b18" stroke-width="2.8" stroke-linecap="round"/>
+                <path d="M9 39 L6 34 M39 39 L42 34" stroke="#1b1b18" stroke-width="2.4" stroke-linecap="round"/>
+              </g>
+              <g class="spin-ico spin-ico-archer">
+                <path d="M10 3 L20 30 M25 2 L31 28 M39 4 L41 26" stroke="#0b6e4f" stroke-width="3.2" stroke-linecap="round"/>
+                <path d="M20 30 L12 29 L18 21 Z M31 28 L23 27 L29 19 Z M41 26 L33 25 L39 17 Z" fill="#ffffff" stroke="#1b1b18" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M10 3 L5 11 L14 10 Z M25 2 L20 10 L29 9 Z M39 4 L34 12 L43 11 Z" fill="#ff6bb5" stroke="#1b1b18" stroke-width="1.8" stroke-linejoin="round"/>
+                <path d="M6 42 Q24 36 42 42" fill="none" stroke="#0b6e4f" stroke-width="2.8" stroke-linecap="round"/>
+              </g>
+              <g class="spin-ico spin-ico-bomber">
+                <circle cx="24" cy="29" r="14" fill="#272136" stroke="#1b1b18" stroke-width="2.6"/>
+                <path d="M28 16 Q34 8 41 10" fill="none" stroke="#ffd23e" stroke-width="3" stroke-linecap="round"/>
+                <path d="M43 3 L44.5 7.5 L49 8 L45.5 11 L46.5 15.5 L43 12.5 L39.5 15.5 L40.5 11 L37 8 L41.5 7.5 Z" fill="#ffd23e" stroke="#1b1b18" stroke-width="1.6" stroke-linejoin="round" transform="translate(-3 0)"/>
+                <circle cx="19" cy="24" r="3.6" fill="rgba(255,255,255,.85)"/>
+                <path d="M5 45 Q24 38 43 45" fill="none" stroke="#1b1b18" stroke-width="2.8" stroke-linecap="round"/>
+                <path d="M7 18 L3 14 M41 20 L45 16" stroke="#ff7a1a" stroke-width="3" stroke-linecap="round"/>
+              </g>
+            </svg>
+            <span class="skill-label" id="spinSkillLabel">왕슬리퍼<br />땅찍기</span>
+            <span class="cd-num" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="skills-row">
+          <button type="button" class="skill skill-job" data-skill="job" aria-label="전사 직업 스킬 왕슬리퍼 내려찍기 쓰기">
+            <span class="cd-sweep" aria-hidden="true"></span>
+            <span class="key-hint" aria-hidden="true">1</span>
+            <svg class="skill-icon icon-job" viewBox="0 0 48 48" aria-hidden="true">
+              <g class="job-ico job-ico-warrior">
+                <path d="M13 35 C9 24 14 12 24 9 C34 6 42 14 40 24 C38 33 32 39 24 39 C18 39 14 38 13 35 Z" fill="#fff8d6" stroke="#1b1b18" stroke-width="2.6" stroke-linejoin="round"/>
+                <path d="M18 25 Q26 18 35 23" fill="none" stroke="#1b1b18" stroke-width="2.8" stroke-linecap="round"/>
+                <path d="M17 10 L19 3 L24 8 L29 2 L31 10 L27 12 L20 12 Z" fill="#ffd23e" stroke="#1b1b18" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M7 44 L13 40 M24 46 L24 41 M41 44 L35 40" stroke="#1b1b18" stroke-width="2.4" stroke-linecap="round"/>
+              </g>
+              <g class="job-ico job-ico-archer">
+                <path d="M13 5 C5 16 5 32 13 43" fill="none" stroke="#0ea47a" stroke-width="4.2" stroke-linecap="round"/>
+                <path d="M13 5 L20 24 L13 43" fill="none" stroke="#1b1b18" stroke-width="1.8"/>
+                <path d="M17 31 L41 9" stroke="#1b1b18" stroke-width="3" stroke-linecap="round"/>
+                <path d="M41 9 L31 10 L39 17 Z" fill="#ffd23e" stroke="#1b1b18" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M17 31 L24 30 L19 37 Z" fill="#ff6bb5" stroke="#1b1b18" stroke-width="1.8" stroke-linejoin="round"/>
+                <path d="M24 40 L39 25 M31 44 L43 32" stroke="#0ea47a" stroke-width="2.4" stroke-linecap="round"/>
+              </g>
+              <g class="job-ico job-ico-mage">
+                <path d="M14 4 L11 16 M26 2 L24 13 M38 5 L36 16" stroke="#7c3aed" stroke-width="2.6" stroke-linecap="round"/>
+                <path d="M12 17 L14.5 23 L21 23.5 L16 27.5 L17.5 34 L12 30.5 L6.5 34 L8 27.5 L3 23.5 L9.5 23 Z" fill="#a78bfa" stroke="#1b1b18" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M25 14 L28 21 L35.5 21.5 L29.5 26 L31.5 33.5 L25 29.5 L18.5 33.5 L20.5 26 L14.5 21.5 L22 21 Z" fill="#c9a7ff" stroke="#1b1b18" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M38 18 L40 23.5 L46 24 L41.5 27.5 L43 33.5 L38 30.5 L33 33.5 L34.5 27.5 L30 24 L36 23.5 Z" fill="#8b5cf6" stroke="#1b1b18" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M8 42 Q24 36 40 42" fill="none" stroke="#7c3aed" stroke-width="2.6" stroke-linecap="round"/>
+              </g>
+              <g class="job-ico job-ico-bomber">
+                <circle cx="10" cy="36" r="7" fill="#272136" stroke="#1b1b18" stroke-width="2.2"/>
+                <circle cx="39" cy="37" r="6" fill="#272136" stroke="#1b1b18" stroke-width="2.2"/>
+                <circle cx="24" cy="29" r="13" fill="#272136" stroke="#1b1b18" stroke-width="2.6"/>
+                <path d="M28 17 Q34 9 41 11" fill="none" stroke="#ffd23e" stroke-width="3" stroke-linecap="round"/>
+                <path d="M43 4 L44.5 8.5 L49 9 L45.5 12 L46.5 16.5 L43 13.5 L39.5 16.5 L40.5 12 L37 9 L41.5 8.5 Z" fill="#ffd23e" stroke="#1b1b18" stroke-width="1.6" stroke-linejoin="round" transform="translate(-3 0)"/>
+                <circle cx="19" cy="24" r="3.4" fill="rgba(255,255,255,.85)"/>
+              </g>
+            </svg>
+            <span class="skill-label" id="jobSkillLabel">내려찍기</span>
+            <span class="cd-num" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="skill skill-kick" data-skill="kick" aria-label="발차기 쓰기">
+            <span class="cd-sweep" aria-hidden="true"></span>
+            <span class="key-hint" aria-hidden="true">2</span>
+            <span class="skill-icon icon-kick" aria-hidden="true"></span>
+            <span class="skill-label">발차기</span>
+            <span class="cd-num" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="skill skill-star" data-skill="star" aria-label="전사 왕슬리퍼 회전 베기 쓰기">
+            <span class="cd-sweep" aria-hidden="true"></span>
+            <span class="key-hint" aria-hidden="true">3</span>
+            <span class="skill-icon icon-star" aria-hidden="true"></span>
+            <svg class="skill-icon icon-starjob" viewBox="0 0 48 48" aria-hidden="true">
+              <g class="star-ico star-ico-warrior">
+                <path d="M8 15 A17 17 0 0 1 38 10" fill="none" stroke="#1b1b18" stroke-width="3" stroke-linecap="round"/>
+                <path d="M39 3 L40 12 L31 10 Z" fill="#1b1b18"/>
+                <path d="M40 34 A17 17 0 0 1 10 39" fill="none" stroke="#1b1b18" stroke-width="3" stroke-linecap="round"/>
+                <path d="M9 46 L8 37 L17 39 Z" fill="#1b1b18"/>
+                <path d="M16 31 C13 23 17 15 24 13 C32 11 37 17 36 24 C35 31 30 35 24 35 C20 35 17 34 16 31 Z" fill="#fff8d6" stroke="#1b1b18" stroke-width="2.4" stroke-linejoin="round"/>
+                <path d="M20 25 Q25 20 32 23" fill="none" stroke="#1b1b18" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M20 14 L21.5 8 L25 12 L28.5 7.5 L30 14 L26.5 15.5 L22.5 15.5 Z" fill="#ffd23e" stroke="#1b1b18" stroke-width="1.8" stroke-linejoin="round"/>
+              </g>
+              <g class="star-ico star-ico-archer">
+                <path d="M7 38 L36 12 M10 44 L42 24 M5 30 L28 5" stroke="#0b6e4f" stroke-width="3.2" stroke-linecap="round"/>
+                <path d="M36 12 L26 12 L34 19 Z M42 24 L32 23 L39 31 Z M28 5 L19 7 L26 13 Z" fill="#ffffff" stroke="#1b1b18" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M7 38 L13 36 L9 43 Z M10 44 L16 42 L12 48 Z M5 30 L11 28 L7 35 Z" fill="#ff6bb5" stroke="#1b1b18" stroke-width="1.7" stroke-linejoin="round"/>
+              </g>
+              <g class="star-ico star-ico-bomber">
+                <circle cx="14" cy="34" r="9" fill="#272136" stroke="#1b1b18" stroke-width="2.3"/>
+                <circle cx="34" cy="36" r="8" fill="#272136" stroke="#1b1b18" stroke-width="2.3"/>
+                <circle cx="24" cy="18" r="10" fill="#272136" stroke="#1b1b18" stroke-width="2.4"/>
+                <path d="M17 27 Q20 21 25 21 M37 29 Q40 24 44 25 M28 9 Q33 3 39 5" fill="none" stroke="#ffd23e" stroke-width="2.6" stroke-linecap="round"/>
+                <path d="M41 0 L42.5 4.5 L47 5 L43.5 8 L44.5 12.5 L41 9.5 L37.5 12.5 L38.5 8 L35 5 L39.5 4.5 Z" fill="#ffd23e" stroke="#1b1b18" stroke-width="1.5" stroke-linejoin="round"/>
+                <circle cx="11" cy="31" r="2.6" fill="rgba(255,255,255,.85)"/>
+                <circle cx="21" cy="14" r="3" fill="rgba(255,255,255,.85)"/>
+                <circle cx="31" cy="33" r="2.3" fill="rgba(255,255,255,.85)"/>
+              </g>
+            </svg>
+            <span class="skill-label" id="starSkillLabel">회전<br />베기</span>
+            <span class="cd-num" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="skill skill-lime" data-skill="lime" aria-label="라임 빛 마법 쓰기">
+            <span class="cd-sweep" aria-hidden="true"></span>
+            <span class="key-hint" aria-hidden="true">4</span>
+            <span class="skill-icon icon-orb" aria-hidden="true"></span>
+            <span class="skill-label" id="limeSkillLabel">라임 빛</span>
+            <span class="cd-num" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="overlay" id="titleOverlay">
+        <span class="kicker"><span class="dot"></span>HY LAB · SLIPPER HUNTERS</span>
+        <h1><span class="hl">슬리퍼</span> 헌터스</h1>
+        <p class="lede"><span class="lede-line"><b>던전</b> 고르고 <b>직업</b> 골라서 젤리 팡팡!</span><span class="lede-line"><b>보스</b> 잡으면 <b>무한 성장</b>, 코인 모아 <b>슬리퍼 꾸미기</b>까지!</span></p>
+        <div class="title-art-wrap">
+          <img class="title-hero-art" src="src/assets/hero-main.webp" alt="슬리퍼를 든 캐릭터 네 명이 젤리 몬스터들과 맞서는 그림" />
+          <span class="title-spark s1" aria-hidden="true"></span>
+          <span class="title-spark s2" aria-hidden="true"></span>
+          <span class="title-spark s3" aria-hidden="true"></span>
+          <span class="title-spark s4" aria-hidden="true"></span>
+        </div>
+        <button type="button" class="big-btn" id="titleStartBtn">게임 시작하기</button>
+      </div>
+
+      <div class="overlay hidden" id="startOverlay">
+        <span class="kicker"><span class="dot"></span>SLIPPER HUNTERS</span>
+        <h1><span class="hl">슬리퍼</span> 헌터스</h1>
+        <p class="lede"><span class="lede-line"><b>3분</b> 동안 젤리를 팡팡 터뜨리고 레벨업해서,</span><span class="lede-line"><b>보스</b>를 처치하면 클리어! 그 뒤엔 <b>무한 성장</b>이야.</span></p>
+        <div class="start-meta">
+          <p class="total-coins"><span class="coin-dot" aria-hidden="true"></span>보유 코인 <b id="totalCoins">0</b></p>
+          <p class="records-pill" id="startRecords" aria-label="최고기록"></p>
+        </div>
+        <div class="char-select" role="radiogroup" aria-label="캐릭터 선택">
+          <button type="button" class="char-card selected" data-char="brown" role="radio" aria-checked="true" aria-label="갈색 단발 선택">
+            <span class="char-check" aria-hidden="true">✓</span>
+            <img class="sprite char-wave" data-wave-dir="src/assets/frames" src="src/assets/frames/wave-1.webp" alt="" />
+            <span class="char-name">갈색 단발</span>
+            <span class="char-desc"><span>금빛 별 마법</span><span>라임 빛</span></span>
+          </button>
+          <button type="button" class="char-card" data-char="silver" role="radio" aria-checked="false" aria-label="은발 포니테일 선택">
+            <span class="char-check" aria-hidden="true">✓</span>
+            <img class="sprite char-wave" data-wave-dir="src/assets/frames2" src="src/assets/frames2/wave-1.webp" alt="" />
+            <span class="char-name">은발 포니테일</span>
+            <span class="char-desc"><span>은빛 별 마법</span><span>민트 빛</span></span>
+          </button>
+          <button type="button" class="char-card" data-char="boy" role="radio" aria-checked="false" aria-label="남색 머리 선택">
+            <span class="char-check" aria-hidden="true">✓</span>
+            <img class="sprite char-wave" data-wave-dir="src/assets/frames3" src="src/assets/frames3/wave-1.webp" alt="" />
+            <span class="char-name">남색 머리</span>
+            <span class="char-desc"><span>파란 별 마법</span><span>초록 빛</span></span>
+          </button>
+          <button type="button" class="char-card" data-char="blonde" role="radio" aria-checked="false" aria-label="금발 롱헤어 선택">
+            <span class="char-check" aria-hidden="true">✓</span>
+            <img class="sprite char-wave" data-wave-dir="src/assets/frames4" src="src/assets/frames4/wave-1.webp" alt="" />
+            <span class="char-name">금발 롱헤어</span>
+            <span class="char-desc"><span>분홍 별 마법</span><span>복숭아 빛</span></span>
+          </button>
+        </div>
+        <div class="start-btns">
+          <button type="button" class="big-btn" id="startBtn">던전 고르기</button>
+          <button type="button" class="dex-btn shop-btn" id="shopBtn">코인 상점</button>
+          <button type="button" class="dex-btn my-btn" id="myBtn">마이페이지</button>
+          <button type="button" class="dex-btn rank-btn" id="rankBtn"><svg viewBox="0 0 48 36" aria-hidden="true"><path d="M5 31 L8 11 L17 20 L24 6 L31 20 L40 11 L43 31 Z" fill="#ffd23e" stroke="#1b1b18" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="25" r="3.6" fill="#ff4d6d" stroke="#1b1b18" stroke-width="2"/></svg>랭킹</button>
+          <button type="button" class="dex-btn" id="dexBtn">몬스터 도감</button>
+          <button type="button" class="dex-btn" id="settingsBtn">설정</button>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="settingsOverlay" role="dialog" aria-modal="true" aria-label="설정">
+        <div class="shop-nav"><button type="button" class="shop-nav-btn back" id="settingsBackBtn">← 돌아가기</button></div>
+        <span class="kicker"><span class="dot"></span>SETTINGS</span>
+        <h1><span class="hl">설정</span></h1>
+        <div class="settings-list">
+          <p class="settings-group">게임</p>
+          <div class="settings-row">
+            <span>배경음악</span>
+            <button type="button" class="sound-toggle" id="setBgmBtn" aria-pressed="true" aria-label="배경음악 설정 켜짐, 눌러서 끄기">켜짐</button>
+          </div>
+          <div class="settings-row">
+            <span>효과음</span>
+            <button type="button" class="sound-toggle" id="setSfxBtn" aria-pressed="true" aria-label="효과음 설정 켜짐, 눌러서 끄기">켜짐</button>
+          </div>
+          <button type="button" class="settings-row" id="helpBtn"><span>도움말</span><span class="row-arrow" aria-hidden="true">›</span></button>
+          <p class="settings-group">약관 · 정책</p>
+          <button type="button" class="settings-row" id="termsBtn"><span>이용약관</span><span class="row-arrow" aria-hidden="true">›</span></button>
+          <button type="button" class="settings-row" id="privacyBtn"><span>개인정보처리방침</span><span class="row-arrow" aria-hidden="true">›</span></button>
+          <button type="button" class="settings-row" id="dataBtn"><span>데이터 삭제 안내</span><span class="row-arrow" aria-hidden="true">›</span></button>
+          <p class="settings-group">앱 정보</p>
+          <div class="settings-row"><span>버전 정보</span><span class="row-value">1.0.0</span></div>
+          <div class="settings-row"><span>개발자</span><span class="row-value">HY STUDIO</span></div>
+          <button type="button" class="settings-row" id="contactBtn"><span>문의하기</span><span class="row-arrow" aria-hidden="true">›</span></button>
+        </div>
+        <p class="settings-foot">© 2026 HY STUDIO · 슬리퍼 헌터스</p>
+      </div>
+
+      <div class="overlay hidden" id="helpOverlay" role="dialog" aria-modal="true" aria-label="도움말">
+        <div class="shop-nav"><button type="button" class="shop-nav-btn back" id="helpBackBtn">← 돌아가기</button></div>
+        <span class="kicker"><span class="dot"></span>HELP</span>
+        <h1>게임 <span class="hl">도움말</span></h1>
+        <p class="lede">처음이면 위에서부터 읽어봐. 한 판은 3분, 보스를 잡으면 클리어하고 그 뒤엔 무한 성장이야.</p>
+        <div class="help-body">
+          <section class="help-sec">
+            <h2><span class="help-num">1</span>게임 방법</h2>
+            <p>메인에서 캐릭터를 고르고, <b>던전 고르기 → 직업 고르기</b>를 눌러 시작해. 캐릭터는 외형만 다르고 능력치는 직업이 정해. 던질 신발은 처음엔 <b>기본 슬리퍼</b>가 장착돼 있고, 코인 상점에서 어그·클로그·쪼리 같은 다른 신발로 바꿀 수 있어.</p>
+            <p>젤리를 처치하면 경험치 구슬이 떨어지고, 가끔 코인과 하트도 나와. 가까이 가면 자석처럼 끌려오니까, 주워 먹으면서 싸우면 돼. 몬스터에게 닿으면 하트가 1개씩 닳고, 하트가 다 닳으면 그 판이 끝나.</p>
+            <p>30초쯤마다 젤리 러시, 포위 링, 아이템 드롭 같은 이벤트가 와. 가끔 나타나는 <b>황금 젤리</b>는 코인을 많이 주니까 보이면 먼저 잡아봐.</p>
+          </section>
+          <section class="help-sec">
+            <h2><span class="help-num">2</span>목표</h2>
+            <p>제한 시간은 <b>3분</b>이야. 2분 20초에 보스가 등장하고, 남은 40초 안에 처치하면 클리어해. 시간 안에 못 잡거나 하트가 다 닳으면 패배야.</p>
+            <p>클리어해도 게임은 끝나지 않아. <b>무한 성장 구간</b>으로 이어져서 레벨 상한 없이 계속 강해지고, 보스도 주기적으로 다시 나타나. 오래 버틸수록 최고기록이 갱신돼. 최고 레벨·처치 수·생존 시간·클리어 횟수는 메인 화면에서 확인할 수 있어.</p>
+          </section>
+          <section class="help-sec">
+            <h2><span class="help-num">3</span>조작</h2>
+            <ul>
+              <li><b>이동</b> — 왼쪽 아래 조이스틱을 드래그해. 키보드는 WASD나 방향키.</li>
+              <li><b>기본 공격</b> — 직업 공격이 자동으로 나가. 따로 누를 필요 없어.</li>
+              <li><b>스킬 버튼 6개</b> — 오른쪽 버튼을 직접 눌러 써. 1번 직업 스킬, 2번 발차기, 3번 직업별 큰 기술, 4번 빛 마법, 5번 땅찍기, 6번 필살기. 키보드는 숫자 1~6.</li>
+              <li><b>필살기</b> — Lv.5가 되면 해금되고, 공격력도 +20% 올라. 변신 이펙트와 날개는 레벨업 때가 아니라 필살기를 쓸 때만 펼쳐져.</li>
+              <li><b>일시정지·배경음악·효과음</b> — 오른쪽 위 버튼. 음표 버튼은 배경음악, 스피커 버튼은 효과음을 따로 켜고 끌 수 있어. 일시정지에서 계속하기, 다시 시작, 메인으로 갈 수 있어.</li>
+            </ul>
+          </section>
+          <section class="help-sec">
+            <h2><span class="help-num">4</span>직업</h2>
+            <p>직업은 4종이야. 기본 공격 방식이 다르고, 1·3·5·6번 스킬의 이름과 연출, 전용 레벨업 카드도 직업마다 달라.</p>
+            <ul>
+              <li><b>전사 (왕슬리퍼)</b> — 가까이서 부채꼴로 크게 휘둘러. 하트 7개로 튼튼하고 이동은 살짝 느려.</li>
+              <li><b>궁수 (슬리퍼 화살)</b> — 화살이 일직선으로 젤리들을 관통해. 이동이 빠르고 하트는 5개.</li>
+              <li><b>마법사 (별슬리퍼)</b> — 별 마법이 젤리 무리 한가운데 넓게 떨어져. 범위가 넓은 대신 쿨타임이 길어.</li>
+              <li><b>폭탄술사 (폭탄슬리퍼)</b> — 던지면 펑 터져서 주변 젤리까지 맞아. 하트는 6개.</li>
+            </ul>
+          </section>
+          <section class="help-sec">
+            <h2><span class="help-num">5</span>던전</h2>
+            <p>던전은 5개고 전부 처음부터 열려 있어. 나오는 몬스터와 보스가 던전마다 달라.</p>
+            <ul>
+              <li><b>라임 들판</b> — 기본 젤리들. 보스는 젤리왕과 젤리 여왕이 번갈아 나와.</li>
+              <li><b>해적 바다</b> — 분열·자폭 젤리 등장. 보스는 해적 젤리.</li>
+              <li><b>좀비 묘지</b> — 좀비·탱크 젤리 등장. 보스는 좀비왕 젤리.</li>
+              <li><b>용의 화산</b> — 자폭·탱크 젤리 등장. 보스는 용 젤리.</li>
+              <li><b>신발장</b> — 젤리 없이 슬리퍼 몬스터만 나와. 보스는 왕슬리퍼.</li>
+            </ul>
+            <p>몬스터가 궁금하면 메인에서 <b>몬스터 도감</b>을 열어봐.</p>
+          </section>
+          <section class="help-sec">
+            <h2><span class="help-num">6</span>레벨업 카드</h2>
+            <p>경험치 구슬을 모아 게이지가 차면 레벨업해. 게임이 잠깐 멈추고 <b>카드 3장 중 1장</b>을 골라야 해. 어떤 걸 고를지 모르겠으면 ★추천 표시가 붙은 카드를 참고해봐.</p>
+            <p>공격력과 스킬 강화, 이동속도, 최대 체력, 자석 범위, 쿨타임 감소, 치명타, 경험치·코인 UP, 보호막, 즉시 회복 같은 카드가 있고, 직업 전용 카드도 나와. 같은 카드를 또 고르면 효과가 계속 쌓이고, 레벨 상한은 없어. 레벨이 오를 때마다 공격력도 조금씩 올라.</p>
+            <p>카드 효과는 <b>그 판에서만</b> 적용돼. 판이 끝나도 남는 강화는 코인 상점의 영구 강화야.</p>
+          </section>
+          <section class="help-sec">
+            <h2><span class="help-num">7</span>보스</h2>
+            <p>보스는 <b>2분 20초</b>에 등장하고, 위쪽에 체력바가 떠. 남은 40초 안에 처치하면 클리어하면서 코인 20개와 클리어 보너스 40코인을 받아.</p>
+            <p>무한 성장 구간에서는 75초쯤마다 보스가 더 강해져서 다시 나타나. 보스의 공격 패턴을 피하면서 쿨타임이 찬 스킬을 몰아넣고, 필살기는 보스에게 아껴두면 좋아.</p>
+          </section>
+          <section class="help-sec">
+            <h2><span class="help-num">8</span>코인 상점</h2>
+            <p>코인은 젤리 처치, 보스 처치, 클리어 보너스로 벌 수 있어. <b>벌 때마다 바로 저장</b>되니까, 메인으로 나가거나 앱을 닫아도 보유 코인은 그대로 남아.</p>
+            <ul>
+              <li><b>꾸미기</b> — 지비츠, 신발, 발자국 효과를 사서 장착해. 능력치는 오르지 않고, 장착한 신발은 날아가는 무기 그림으로 보여. 슬롯마다 하나씩 장착할 수 있어. 기본 슬리퍼는 처음부터 장착돼 있고, 어그·클로그·쪼리도 기본 신발 가격으로 살 수 있어. 신발 장착을 해제하면 기본 슬리퍼로 돌아가.</li>
+              <li><b>영구 강화</b> — 공격력, 체력, 이동속도, 자석 범위를 단계별로 사면 모든 판에 계속 적용돼.</li>
+            </ul>
+            <p>장착한 꾸미기와 보유 코인, 최고기록, 강화 단계는 <b>마이페이지</b>에서 확인할 수 있어.</p>
+          </section>
+          <section class="help-sec">
+            <h2><span class="help-num">9</span>자동사냥</h2>
+            <p>왼쪽 <b>AUTO 버튼</b>(키보드 F)을 켜면 알아서 이동하고 스킬도 써. 켠 채로 조이스틱이나 키보드를 움직이면 그 동안만 직접 이동하고, 놓으면 다시 자동으로 돌아가.</p>
+            <p>단, <b>레벨업 카드는 자동사냥 중에도 직접 골라야</b> 해. 그리고 안 죽고 계속 버티는 건 무한 성장이라 정상이야. 코인은 계속 저장되니까, 원할 때 메인으로 나가서 상점에 가도 돼.</p>
+          </section>
+          <section class="help-sec">
+            <h2><span class="help-num">10</span>랭킹</h2>
+            <p>메인의 <b>랭킹</b> 버튼을 누르면 종합 점수 순위를 볼 수 있어. 점수는 <b>처치 1마리 10점 + 생존 1초 5점 + 보스 처치 1회 500점</b>으로 계산해. 무한 성장 구간에서 보스를 또 잡으면 그만큼 보너스도 쌓여.</p>
+            <p>한 판이 끝나거나 메인으로 나갈 때 그 판 점수가 저장되고, <b>가장 점수가 높은 한 판</b>이 내 기록으로 남아. 레벨·처치 수·생존 시간·보스 처치 횟수도 같이 보여줘. 예전에 세운 최고기록은 항목별 최고값을 합친 <b>이전 기록</b>으로 표시되고, 다음 판을 마치면 그 판 기록으로 바뀌어.</p>
+            <p>랭킹 화면에서 <b>닉네임</b>을 적어둘 수 있어. 지금은 닉네임과 기록이 이 기기에만 저장되고, 다른 헌터와 겨루는 서버 랭킹은 준비 중이야. 리스트는 위아래로 드래그해서 볼 수 있어.</p>
+          </section>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="termsOverlay" role="dialog" aria-modal="true" aria-label="이용약관">
+        <div class="shop-nav"><button type="button" class="shop-nav-btn back" id="termsBackBtn">← 돌아가기</button></div>
+        <span class="kicker"><span class="dot"></span>TERMS</span>
+        <h1>이용<span class="hl">약관</span></h1>
+        <div class="doc-body">
+          <h2>제1조 (목적)</h2>
+          <p>이 약관은 HY STUDIO가 제공하는 게임 「슬리퍼 헌터스」(이하 "게임")의 이용 조건과 절차, 이용자와 HY STUDIO의 권리·의무를 정하는 것을 목적으로 합니다.</p>
+          <h2>제2조 (서비스 내용)</h2>
+          <p>게임은 웹 브라우저에서 즐기는 아레나 서바이벌 게임입니다. 게임 안의 코인, 꾸미기 아이템, 영구 강화는 게임 안에서만 쓰이는 재화이며, 실제 돈으로 결제하는 기능은 없습니다. 코인과 아이템은 현금이나 다른 재화로 바꿀 수 없습니다.</p>
+          <h2>제3조 (계정과 기록 저장)</h2>
+          <p>게임은 회원가입이나 로그인 없이 이용할 수 있습니다. 코인, 최고기록, 구매·장착한 아이템 같은 게임 기록은 이용자의 브라우저에만 저장됩니다. 브라우저 데이터를 지우거나 기기를 바꾸면 기록이 사라질 수 있으며, 사라진 기록은 복구할 수 없습니다.</p>
+          <h2>제4조 (이용자의 의무)</h2>
+          <ul>
+            <li>게임의 정상적인 운영을 방해하는 행위를 해서는 안 됩니다.</li>
+            <li>게임의 그림, 음악, 캐릭터 등 콘텐츠를 HY STUDIO의 허락 없이 복제·배포하거나 상업적으로 이용해서는 안 됩니다.</li>
+          </ul>
+          <h2>제5조 (서비스의 변경과 중단)</h2>
+          <p>HY STUDIO는 게임의 내용을 바꾸거나 서비스를 종료할 수 있습니다. 이 경우 브라우저에 저장된 기록이 그대로 유지된다고 보장하지 않습니다.</p>
+          <h2>제6조 (면책)</h2>
+          <p>게임은 무료로 제공됩니다. HY STUDIO는 법령이 허용하는 범위에서, 게임 이용으로 생긴 기록 손실 등에 대해 책임을 지지 않습니다.</p>
+          <h2>부칙</h2>
+          <p>이 약관은 2026년 12월 29일부터 적용됩니다.</p>
+          <p class="doc-note">※ 이 문서는 현재 게임 상태(계정 없음, 브라우저 저장)에 맞춘 기본 초안입니다. 정식 출시 전에 실제 운영 형태에 맞게 검토해 확정해 주세요.</p>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="privacyOverlay" role="dialog" aria-modal="true" aria-label="개인정보처리방침">
+        <div class="shop-nav"><button type="button" class="shop-nav-btn back" id="privacyBackBtn">← 돌아가기</button></div>
+        <span class="kicker"><span class="dot"></span>PRIVACY</span>
+        <h1>개인정보<span class="hl">처리방침</span></h1>
+        <div class="doc-body">
+          <h2>1. 수집하는 개인정보</h2>
+          <p>「슬리퍼 헌터스」는 회원가입이 없고, 이름·이메일·전화번호 같은 개인정보를 수집하지 않습니다. 게임 기록을 서버로 보내지도 않습니다.</p>
+          <h2>2. 브라우저에 저장되는 정보</h2>
+          <p>아래 정보는 이용자의 기기 브라우저 저장 공간(localStorage)에만 저장되며, 외부로 전송되지 않습니다.</p>
+          <ul>
+            <li>보유 코인, 최고기록, 랭킹 기록과 닉네임</li>
+            <li>선택한 캐릭터·직업·던전</li>
+            <li>코인 상점에서 구매·장착한 꾸미기와 영구 강화 단계</li>
+            <li>배경음악·효과음 켜기/끄기 설정</li>
+          </ul>
+          <h2>3. 쿠키와 외부 접속</h2>
+          <p>광고나 분석을 위한 쿠키는 사용하지 않습니다. 다만 글꼴을 불러오기 위해 외부 CDN(jsDelivr)에 접속할 수 있으며, 이 과정에서 IP 주소 같은 접속 정보가 해당 사업자에게 전달될 수 있습니다.</p>
+          <h2>4. 보관과 삭제</h2>
+          <p>저장된 정보는 이용자가 브라우저 데이터를 삭제하면 함께 지워집니다. HY STUDIO가 따로 보관하는 정보는 없습니다.</p>
+          <h2>5. 제3자 제공</h2>
+          <p>수집하는 개인정보가 없으므로 제3자에게 제공하는 정보도 없습니다.</p>
+          <h2>6. 방침의 변경</h2>
+          <p>이 방침이 바뀌면 게임 안에서 알립니다. 이 방침은 2026년 12월 29일부터 적용됩니다.</p>
+          <p class="doc-note">※ 이 문서는 현재 게임 상태(계정 없음, 브라우저 저장)에 맞춘 기본 초안입니다. 정식 출시 전에 실제 운영 형태와 문의처를 넣어 검토해 확정해 주세요.</p>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="contactOverlay" role="dialog" aria-modal="true" aria-label="문의하기">
+        <div class="shop-nav"><button type="button" class="shop-nav-btn back" id="contactBackBtn">← 돌아가기</button></div>
+        <span class="kicker"><span class="dot"></span>CONTACT</span>
+        <h1>문의<span class="hl">하기</span></h1>
+        <div class="doc-body">
+          <h2>문의 이메일</h2>
+          <p><b>문의 이메일 자리</b> — 플레이스토어 출시 전에 실제 문의 이메일 주소를 여기에 넣어 주세요.</p>
+          <h2>문의할 때 알려 주세요</h2>
+          <ul>
+            <li>사용 중인 기기와 운영체제 버전</li>
+            <li>게임 버전 (설정 &gt; 앱 정보 &gt; 버전 정보)</li>
+            <li>어떤 화면에서 무슨 일이 있었는지</li>
+          </ul>
+          <h2>답변 안내</h2>
+          <p>문의는 순서대로 확인해 답변드립니다. 주말·공휴일에는 답변이 늦어질 수 있습니다.</p>
+          <p class="doc-note">※ 스토어 등록 정보의 개발자 연락처와 같은 이메일 주소를 쓰는 것을 권장합니다.</p>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="dataOverlay" role="dialog" aria-modal="true" aria-label="데이터 삭제 안내">
+        <div class="shop-nav"><button type="button" class="shop-nav-btn back" id="dataBackBtn">← 돌아가기</button></div>
+        <span class="kicker"><span class="dot"></span>DATA</span>
+        <h1>데이터 <span class="hl">삭제 안내</span></h1>
+        <div class="doc-body">
+          <h2>삭제되는 정보</h2>
+          <p>「슬리퍼 헌터스」는 회원가입이 없고, 게임 기록을 서버에 저장하지 않습니다. 아래 기록은 이용자의 기기 안에만 저장됩니다.</p>
+          <ul>
+            <li>보유 코인, 최고기록, 랭킹 기록과 닉네임</li>
+            <li>코인 상점에서 구매·장착한 꾸미기와 영구 강화 단계</li>
+            <li>선택한 캐릭터·직업·던전</li>
+            <li>배경음악·효과음 켜기/끄기 설정</li>
+          </ul>
+          <h2>삭제 방법</h2>
+          <ul>
+            <li>안드로이드 앱: 설정 &gt; 애플리케이션 &gt; 슬리퍼 헌터스 &gt; 저장공간 &gt; 데이터 삭제</li>
+            <li>웹 브라우저: 브라우저 설정에서 이 사이트의 저장 데이터를 삭제</li>
+            <li>앱을 삭제하면 저장된 기록도 함께 삭제됩니다.</li>
+          </ul>
+          <h2>주의</h2>
+          <p>데이터를 삭제하면 코인, 아이템, 기록이 모두 사라지고 복구할 수 없습니다. 서버에 보관된 사본이 없어 개발자도 복구해 드릴 수 없습니다.</p>
+          <p class="doc-note">※ 나중에 계정이나 서버 저장이 추가되면 이 안내와 플레이스토어의 데이터 삭제 요청 방법을 함께 갱신해 주세요.</p>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="pauseOverlay" role="dialog" aria-modal="true" aria-label="일시정지 메뉴">
+        <span class="kicker"><span class="dot"></span>PAUSED</span>
+        <h1>잠깐 <span class="hl">쉬는 중</span></h1>
+        <p class="lede" id="pauseLede">게임이 멈췄어. 준비되면 계속하자!</p>
+        <div class="over-btns">
+          <button type="button" class="big-btn" id="pauseResumeBtn">계속하기</button>
+          <button type="button" class="sub-btn" id="pauseRestartBtn">다시 시작</button>
+          <button type="button" class="sub-btn" id="pauseMainBtn">메인으로</button>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="dexOverlay" role="dialog" aria-modal="true" aria-label="몬스터 도감">
+        <div class="shop-nav"><button type="button" class="shop-nav-btn back" id="dexBackBtn">← 돌아가기</button></div>
+        <span class="kicker"><span class="dot"></span>MONSTER DEX</span>
+        <h1>몬스터 <span class="hl">도감</span></h1>
+        <p class="lede">젤리 9종, 슬리퍼 몬스터 4종, 보스 6종이야. 황금 젤리는 모든 던전에 가끔 나와!</p>
+        <div class="dex-grid">
+          <div class="dex-card"><img class="sprite" src="src/assets/monster/idle-1.webp" alt="" /><span class="dex-name">보라 젤리</span><span class="dex-tag">기본 젤리</span><span class="dex-desc">통통 튀며 다가오는 기본 몬스터</span><span class="dex-ability">꾸준히 몰려와</span></div>
+          <div class="dex-card"><img class="sprite" src="src/assets/monster-fast/idle-1.webp" alt="" /><span class="dex-name">빠른 젤리</span><span class="dex-tag">0:30 등장</span><span class="dex-desc">작고 재빠르게 달려드는 젤리</span><span class="dex-ability">이동 속도 빠름</span></div>
+          <div class="dex-card"><img class="sprite" src="src/assets/monster-tank/idle-1.webp" alt="" /><span class="dex-name">단단 젤리</span><span class="dex-tag">1:00 등장</span><span class="dex-desc">단단한 몸으로 버티는 젤리</span><span class="dex-ability">체력 높음 · 잘 안 밀림</span></div>
+          <div class="dex-card"><img class="sprite" src="src/assets/monster-spit/idle-1.webp" alt="" /><span class="dex-name">뱉는 젤리</span><span class="dex-tag">1:30 등장</span><span class="dex-desc">거리를 두고 젤리 덩어리를 뱉는 젤리</span><span class="dex-ability">원거리 공격</span></div>
+          <div class="dex-card"><img class="sprite" src="src/assets/monster-gold/idle-1.webp" alt="" /><span class="dex-name">황금 젤리</span><span class="dex-tag">보너스</span><span class="dex-desc">왕관을 쓴 반짝이는 젤리. 도망가니 빨리 잡아!</span><span class="dex-ability">잡으면 코인 대량</span></div>
+          <div class="dex-card"><img class="sprite" src="src/assets/monster-split/idle-1.webp" alt="" /><span class="dex-name">분열 젤리</span><span class="dex-tag">해적 바다</span><span class="dex-desc">몸에 금이 간 보라 젤리</span><span class="dex-ability">죽으면 작은 젤리 3마리로 분열</span></div>
+          <div class="dex-card"><img class="sprite" src="src/assets/monster-boom/idle-1.webp" alt="" /><span class="dex-name">자폭 젤리</span><span class="dex-tag">해적 바다 · 용의 화산</span><span class="dex-desc">머리 심지가 타들어가는 빨간 젤리</span><span class="dex-ability">가까이 오면 부풀다 폭발</span></div>
+          <div class="dex-card"><img class="sprite" src="src/assets/monster-bigtank/idle-1.webp" alt="" /><span class="dex-name">탱크 젤리</span><span class="dex-tag">좀비 묘지 · 용의 화산</span><span class="dex-desc">바위처럼 크고 단단한 젤리</span><span class="dex-ability">크고 느리고 체력 많음</span></div>
+          <div class="dex-card"><img class="sprite" src="src/assets/monster-zombie/idle-1.webp" alt="" /><span class="dex-name">좀비 젤리</span><span class="dex-tag">좀비 묘지</span><span class="dex-desc">붕대를 감고 비틀거리는 젤리</span><span class="dex-ability">체력 높음 · 가끔 돌진</span></div>
+          <div class="dex-card boss"><img class="sprite" src="src/assets/boss/idle-1.webp" alt="" /><span class="dex-name">젤리왕</span><span class="dex-tag">보스 · 라임 들판</span><span class="dex-desc">왕관을 쓴 젤리들의 왕</span><span class="dex-ability">착지 링 점프 공격</span></div>
+          <div class="dex-card boss"><img class="sprite" src="src/assets/boss-queen/idle-1.webp" alt="" /><span class="dex-name">젤리 여왕</span><span class="dex-tag">보스 · 라임 들판</span><span class="dex-desc">작은 젤리들을 부리는 여왕</span><span class="dex-ability">젤리 덩어리 3연발 · 소환</span></div>
+          <div class="dex-card boss"><img class="sprite" src="src/assets/boss-dragon/idle-1.webp" alt="" /><span class="dex-name">용 젤리</span><span class="dex-tag">보스 · 용의 화산</span><span class="dex-desc">날개와 뿔을 가진 초록 용 젤리</span><span class="dex-ability">부채꼴 불 뿜기</span></div>
+          <div class="dex-card boss"><img class="sprite" src="src/assets/boss-pirate/idle-1.webp" alt="" /><span class="dex-name">해적 젤리</span><span class="dex-tag">보스 · 해적 바다</span><span class="dex-desc">해적 모자와 대포를 가진 젤리</span><span class="dex-ability">대포알 발사</span></div>
+          <div class="dex-card boss"><img class="sprite" src="src/assets/boss-zombieking/idle-1.webp" alt="" /><span class="dex-name">좀비왕 젤리</span><span class="dex-tag">보스 · 좀비 묘지</span><span class="dex-desc">기울어진 왕관과 망토의 좀비왕</span><span class="dex-ability">좀비 젤리 소환</span></div>
+          <div class="dex-card"><img class="sprite" src="src/assets/monster-slipper/idle-1.webp" alt="" /><span class="dex-name">슬리퍼 몬스터</span><span class="dex-tag">신발장</span><span class="dex-desc">라임색 실내 슬리퍼 몬스터</span><span class="dex-ability">죽으면 끈이 떨어져!</span></div>
+          <div class="dex-card"><img class="sprite" src="src/assets/monster-flip/idle-1.webp" alt="" /><span class="dex-name">쪼리 몬스터</span><span class="dex-tag">신발장</span><span class="dex-desc">꽃 장식 분홍 쪼리 몬스터</span><span class="dex-ability">빠름 · 끈 끊어지면 사망</span></div>
+          <div class="dex-card"><img class="sprite" src="src/assets/monster-ugg/idle-1.webp" alt="" /><span class="dex-name">어그 슬리퍼 몬스터</span><span class="dex-tag">신발장</span><span class="dex-desc">복슬복슬 베이지 어그 슬리퍼</span><span class="dex-ability">크고 느리고 체력 많음</span></div>
+          <div class="dex-card"><img class="sprite" src="src/assets/monster-heel/idle-1.webp" alt="" /><span class="dex-name">하이힐 몬스터</span><span class="dex-tag">신발장</span><span class="dex-desc">리본 달린 빨간 하이힐 몬스터</span><span class="dex-ability">가까이 오면 굽 찌르기 돌진</span></div>
+          <div class="dex-card boss"><img class="sprite" src="src/assets/boss-kingslipper/idle-1.webp" alt="" /><span class="dex-name">왕슬리퍼</span><span class="dex-tag">보스 · 신발장</span><span class="dex-desc">왕관 쓴 거대한 금색 슬리퍼</span><span class="dex-ability">점프 내려찍기 · 회전 돌진</span></div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="dungeonOverlay" role="dialog" aria-modal="true" aria-label="던전 선택">
+        <span class="kicker"><span class="dot"></span>DUNGEON SELECT</span>
+        <h1>던전을 <span class="hl">골라봐</span></h1>
+        <p class="lede"><span class="lede-line"><b>전부 열려 있어!</b> 차례로 깨지 않아도 바로 골라 시작해.</span><span class="lede-line">던전마다 배경·몬스터·보스가 달라. 황금 젤리는 공통 보너스!</span></p>
+        <div class="dungeon-grid" role="radiogroup" aria-label="던전 선택">
+          <button type="button" class="dungeon-card selected" data-dungeon="field" role="radio" aria-checked="true" aria-label="라임 들판, 보라·빠른·단단·뱉는 젤리"><span class="dungeon-check" aria-hidden="true">✓</span><span class="dun-imgs"><img class="sprite" src="src/assets/monster/idle-1.webp" alt="" /><img class="sprite" src="src/assets/monster-fast/idle-1.webp" alt="" /></span><span class="dungeon-name">라임 들판</span><span class="dungeon-desc">기본 젤리들 · 빠른 젤리는 0:30부터</span></button>
+          <button type="button" class="dungeon-card" data-dungeon="pirate" role="radio" aria-checked="false" aria-label="해적 바다, 분열·자폭 젤리 + 기존 젤리"><span class="dungeon-check" aria-hidden="true">✓</span><span class="dun-imgs"><img class="sprite" src="src/assets/monster-split/idle-1.webp" alt="" /><img class="sprite" src="src/assets/monster-boom/idle-1.webp" alt="" /></span><span class="dungeon-name">해적 바다</span><span class="dungeon-desc">처음부터 분열·자폭 젤리 등장</span></button>
+          <button type="button" class="dungeon-card" data-dungeon="zombie" role="radio" aria-checked="false" aria-label="좀비 묘지, 좀비·탱크 젤리 + 기존 젤리"><span class="dungeon-check" aria-hidden="true">✓</span><span class="dun-imgs"><img class="sprite" src="src/assets/monster-zombie/idle-1.webp" alt="" /><img class="sprite" src="src/assets/monster-bigtank/idle-1.webp" alt="" /></span><span class="dungeon-name">좀비 묘지</span><span class="dungeon-desc">처음부터 좀비 젤리 등장</span></button>
+          <button type="button" class="dungeon-card" data-dungeon="volcano" role="radio" aria-checked="false" aria-label="용의 화산, 자폭·탱크 젤리 + 기존 젤리"><span class="dungeon-check" aria-hidden="true">✓</span><span class="dun-imgs"><img class="sprite" src="src/assets/monster-boom/idle-1.webp" alt="" /><img class="sprite" src="src/assets/monster-bigtank/idle-1.webp" alt="" /></span><span class="dungeon-name">용의 화산</span><span class="dungeon-desc">처음부터 자폭 젤리 등장</span></button>
+          <button type="button" class="dungeon-card" data-dungeon="shoe" role="radio" aria-checked="false" aria-label="신발장, 슬리퍼·쪼리·어그·하이힐 몬스터만 등장"><span class="dungeon-check" aria-hidden="true">✓</span><span class="dun-imgs"><img class="sprite" src="src/assets/monster-slipper/idle-1.webp" alt="" /><img class="sprite" src="src/assets/monster-heel/idle-1.webp" alt="" /></span><span class="dungeon-name">신발장</span><span class="dungeon-desc">젤리 없이 슬리퍼 몬스터만!</span></button>
+        </div>
+        <div class="over-btns over-btns-row">
+          <button type="button" class="big-btn" id="dungeonNextBtn">직업 고르기</button>
+          <button type="button" class="sub-btn" id="dungeonBackBtn">캐릭터 다시 고르기</button>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="jobOverlay">
+        <span class="kicker"><span class="dot"></span>JOB SELECT</span>
+        <h1>직업을 <span class="hl">골라봐</span></h1>
+        <p class="lede"><span class="lede-line">캐릭터는 외형, 직업은 <b>기본 공격</b>을 정해.</span><span class="lede-line">기본 공격은 자동, <b>1번 버튼</b>은 직업 스킬이야!</span></p>
+        <div class="job-select" role="radiogroup" aria-label="직업 선택">
+          <button type="button" class="job-card selected" data-job="warrior" role="radio" aria-checked="true" aria-label="전사, 왕슬리퍼, 가까운 젤리를 부채꼴로 휘두르기, 체력 높음 이동 살짝 느림">
+            <span class="job-check" aria-hidden="true">✓</span>
+            <svg class="job-icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3 L53 9 V30 C53 45 44 55 32 61 C20 55 11 45 11 30 V9 Z" fill="#2a2145" stroke="#ffd23e" stroke-width="3.5" stroke-linejoin="round"/><path d="M21 25 L23.5 15 L29 21 L32 13 L35 21 L40.5 15 L43 25 Z" fill="#ffd23e" stroke="#1b1b18" stroke-width="2.2" stroke-linejoin="round"/><circle cx="32" cy="21" r="2.2" fill="#ff4d6d"/><g transform="rotate(-16 32 40)"><ellipse cx="32" cy="40" rx="14" ry="9" fill="#ffd23e" stroke="#1b1b18" stroke-width="2.6"/><path d="M24 34 Q32 44 40 34" fill="none" stroke="#1b1b18" stroke-width="3" stroke-linecap="round"/></g></svg>
+            <span class="job-name">전사</span>
+            <span class="job-weapon">왕슬리퍼</span>
+            <span class="job-desc">크게 휘둘러 가까운 젤리들을 부채꼴로 팡!</span>
+            <span class="job-stats">체력 높음 · 이동 살짝 느림<br />근접 범위 공격 · 스킬 내려찍기</span>
+          </button>
+          <button type="button" class="job-card" data-job="archer" role="radio" aria-checked="false" aria-label="궁수, 슬리퍼 화살, 일직선 관통, 빠르고 약함 이동 빠름">
+            <span class="job-check" aria-hidden="true">✓</span>
+            <svg class="job-icon" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" fill="#14291f" stroke="#2ee6a8" stroke-width="3.5"/><path d="M24 11 C38 21 38 43 24 53" fill="none" stroke="#2ee6a8" stroke-width="5" stroke-linecap="round"/><path d="M24 11 L24 53" stroke="#eafff6" stroke-width="2.2" stroke-linecap="round"/><path d="M13 32 H47" stroke="#eafff6" stroke-width="3.6" stroke-linecap="round"/><path d="M52 32 L41 25.5 L43.5 32 L41 38.5 Z" fill="#2ee6a8" stroke="#1b1b18" stroke-width="2" stroke-linejoin="round"/><path d="M13 32 L20 25 L20 39 Z" fill="#2ee6a8" stroke="#1b1b18" stroke-width="2" stroke-linejoin="round"/></svg>
+            <span class="job-name">궁수</span>
+            <span class="job-weapon">슬리퍼 화살</span>
+            <span class="job-desc">화살이 일직선으로 젤리들을 관통해!</span>
+            <span class="job-stats">빠르고 약함 · 이동 빠름<br />관통 연사 · 스킬 관통화살</span>
+          </button>
+          <button type="button" class="job-card" data-job="mage" role="radio" aria-checked="false" aria-label="마법사, 별슬리퍼, 젤리 무리 중심에 넓게 떨어짐, 범위 넓고 쿨타임 김">
+            <span class="job-check" aria-hidden="true">✓</span>
+            <svg class="job-icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3 L57 32 L32 61 L7 32 Z" fill="#241a45" stroke="#a78bfa" stroke-width="3.5" stroke-linejoin="round"/><path d="M32 15 L37.2 26.6 L49.5 27.8 L40.2 35.6 L43.2 47.5 L32 41 L20.8 47.5 L23.8 35.6 L14.5 27.8 L26.8 26.6 Z" fill="#c9a7ff" stroke="#1b1b18" stroke-width="2.4" stroke-linejoin="round"/><circle cx="32" cy="33" r="3" fill="#f4efff"/><path d="M17 14 l1.6 3.6 L22 19 l-3.4 1.4 L17 24 l-1.6-3.6 L12 19 l3.4-1.4 Z" fill="#e9e4ff"/><path d="M47 42 l1.3 3 L51 46.2 l-2.7 1.2 L47 50.5 l-1.3-3.1 L43 46.2 l2.7-1.2 Z" fill="#e9e4ff"/></svg>
+            <span class="job-name">마법사</span>
+            <span class="job-weapon">별슬리퍼</span>
+            <span class="job-desc">별 마법이 젤리 무리 한가운데 넓게 떨어져!</span>
+            <span class="job-stats">범위 넓음 · 쿨타임 김<br />무리 저격 · 스킬 강화별비</span>
+          </button>
+          <button type="button" class="job-card" data-job="bomber" role="radio" aria-checked="false" aria-label="폭탄술사, 폭탄슬리퍼, 던지면 폭발해 주변 젤리 연쇄 팝, 쿨타임 중간">
+            <span class="job-check" aria-hidden="true">✓</span>
+            <svg class="job-icon" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" fill="#2e1d12" stroke="#ff9d3c" stroke-width="3.5"/><circle cx="29" cy="39" r="15" fill="#272136" stroke="#ff9d3c" stroke-width="3"/><path d="M18 47 Q29 53 40 47" fill="none" stroke="#ff9d3c" stroke-width="3" stroke-linecap="round"/><rect x="36" y="18" width="9" height="8" rx="2" transform="rotate(24 40 22)" fill="#ff9d3c" stroke="#1b1b18" stroke-width="2"/><path d="M43 18 Q48 10 53 12" fill="none" stroke="#ffd23e" stroke-width="3" stroke-linecap="round"/><path d="M54 5 l1.8 4.2 L60 11 l-4.2 1.8 L54 17 l-1.8-4.2 L48 11 l4.2-1.8 Z" fill="#ffd23e" stroke="#1b1b18" stroke-width="1.8" stroke-linejoin="round"/><circle cx="23" cy="33" r="3.6" fill="rgba(255,255,255,.9)"/></svg>
+            <span class="job-name">폭탄술사</span>
+            <span class="job-weapon">폭탄슬리퍼</span>
+            <span class="job-desc">던지면 펑! 주변 젤리가 연쇄로 팡팡!</span>
+            <span class="job-stats">폭발 범위 · 쿨타임 중간<br />연쇄 팝 · 스킬 폭탄3개</span>
+          </button>
+        </div>
+        <p class="job-note">직업 전용 레벨업 카드도 섞여 나와. 던질 신발은 <b>코인 상점</b>에서 바꿀 수 있어!</p>
+        <div class="over-btns over-btns-row">
+          <button type="button" class="big-btn" id="jobStartBtn">이 직업으로 시작!</button>
+          <button type="button" class="sub-btn" id="jobBackBtn">던전 다시 고르기</button>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="levelOverlay" role="dialog" aria-modal="true" aria-label="레벨업 선택">
+        <span class="kicker"><span class="dot"></span>LEVEL UP</span>
+        <h1 class="level-title">레벨업! <span class="hl" id="levelUpLevel">Lv.2</span></h1>
+        <p class="lede">강화 카드 하나를 골라봐.</p>
+        <div class="upgrade-cards" id="upgradeCards"></div>
+        <p class="level-hint" id="levelHint">같은 카드를 또 고르면 계속 쌓여.</p>
+      </div>
+
+      <div class="overlay hidden" id="overOverlay">
+        <span class="kicker"><span class="dot"></span><span id="resultKicker">STAGE CLEAR</span></span>
+        <h1 id="resultTitle">스테이지 <span class="hl">클리어!</span></h1>
+        <p class="lede" id="resultLede">보스를 처치했어!</p>
+        <p class="result-job"><span class="job-dot" id="resultJobDot" aria-hidden="true"></span><span id="resultJob">전사 · 왕슬리퍼</span></p>
+        <div class="result-grid">
+          <div class="result-cell"><div class="num" id="resultKills">0</div><div class="cap">처치</div></div>
+          <div class="result-cell"><div class="num" id="resultTime">0:00</div><div class="cap">생존 시간</div></div>
+          <div class="result-cell"><div class="num" id="resultLevel">Lv.1</div><div class="cap">도달 레벨</div></div>
+          <div class="result-cell coin-cell"><div class="num"><span class="coin-dot" aria-hidden="true"></span><span id="resultCoins">0</span></div><div class="cap">획득 코인</div></div>
+        </div>
+        <div class="records-box" aria-label="최고기록">
+          <div class="records-head"><span>최고기록</span><span class="new-record-banner" id="newRecordBanner">신기록!</span></div>
+          <div class="records-grid">
+            <div class="record-cell"><div class="rnum" id="recBestLevel">Lv.0</div><div class="rcap">최고 레벨</div><span class="new-badge" id="recBestLevelNew">신기록</span></div>
+            <div class="record-cell"><div class="rnum" id="recBestKills">0</div><div class="rcap">최다 처치</div><span class="new-badge" id="recBestKillsNew">신기록</span></div>
+            <div class="record-cell"><div class="rnum" id="recBestTime">0:00</div><div class="rcap">최장 생존</div><span class="new-badge" id="recBestTimeNew">신기록</span></div>
+            <div class="record-cell"><div class="rnum" id="recClears">0회</div><div class="rcap">클리어 횟수</div><span class="new-badge" id="recClearsNew">+1 클리어</span></div>
+          </div>
+        </div>
+        <p class="total-coins result-total"><span class="coin-dot" aria-hidden="true"></span>보유 코인 <b id="resultTotalCoins">0</b></p>
+        <div class="over-btns">
+          <button type="button" class="big-btn" id="restartBtn">한 판 더</button>
+          <button type="button" class="sub-btn" id="changeCharBtn">캐릭터·직업 선택</button>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="shopOverlay" role="dialog" aria-modal="true" aria-label="코인 상점">
+        <div class="shop-head">
+          <div class="shop-nav">
+            <button type="button" class="shop-nav-btn back" id="shopBackBtn">← 돌아가기</button>
+            <button type="button" class="shop-nav-btn my" id="shopMyBtn">마이페이지 보기</button>
+          </div>
+          <span class="kicker"><span class="dot"></span>COIN SHOP</span>
+          <h1>코인 <span class="hl">상점</span></h1>
+          <p class="lede">모은 코인으로 꾸미고, 영구 강화도 사봐. 꾸미기는 능력치 없이 예쁘기만 해!</p>
+          <p class="total-coins shop-balance"><span class="coin-dot" aria-hidden="true"></span>보유 코인 <b id="shopCoins">0</b></p>
+        </div>
+        <div class="shop-scroll" id="shopScroll">
+        <p class="shop-msg" id="shopMsg" aria-live="polite"></p>
+        <div class="shop-equip-strip" id="shopEquipStrip"></div>
+        <div class="shop-section">
+          <h2>영구 <span class="hl">강화</span></h2>
+          <p>한 번 사면 모든 판에 계속 적용돼. 단계가 오를수록 가격이 올라가.</p>
+          <div class="upg-list" id="shopUpgrades"></div>
+        </div>
+        <div class="shop-section">
+          <h2>클로그 <span class="hl">지비츠</span></h2>
+          <p>던지는 신발 위에 달리는 장식이야. 하나씩 장착할 수 있어.</p>
+          <div class="shop-grid" id="shopJibbit"></div>
+        </div>
+        <div class="shop-section">
+          <h2>기본 <span class="hl">신발</span></h2>
+          <p>기본 슬리퍼는 처음부터 장착돼 있어. 어그·클로그·쪼리도 여기서 사서 장착하면 날아가는 무기가 바뀌어!</p>
+          <div class="shop-grid" id="shopBasicShoes"></div>
+        </div>
+        <div class="shop-section">
+          <h2>화려한 <span class="hl">클로그</span></h2>
+          <p>진주·리본·보석으로 꾸민 클로그야. 장착하면 날아가는 무기가 이 클로그로 바뀌어!</p>
+          <div class="shop-grid" id="shopClogs"></div>
+        </div>
+        <div class="shop-section">
+          <h2>화려한 <span class="hl">신발</span></h2>
+          <p>반짝이는 화려한 신발이야. 장착하면 날아가는 무기가 이 신발로 바뀌어!</p>
+          <div class="shop-grid" id="shopFancyShoes"></div>
+        </div>
+        <div class="shop-section">
+          <h2>발자국 <span class="hl">효과</span></h2>
+          <p>걸을 때마다 발밑에 모양이 떨어져.</p>
+          <div class="shop-grid" id="shopFootprints"></div>
+        </div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="rankOverlay" role="dialog" aria-modal="true" aria-label="랭킹">
+        <div class="rank-head">
+          <div class="shop-nav">
+            <button type="button" class="shop-nav-btn back" id="rankBackBtn">← 돌아가기</button>
+          </div>
+          <span class="kicker"><span class="dot"></span>RANKING</span>
+          <h1><span class="hl">랭킹</span></h1>
+          <p class="lede">처치·생존·보스 처치를 합친 <b>종합 점수</b>로 겨뤄. 지금은 내 최고 기록만 올라가 있어.</p>
+          <div class="rank-nick">
+            <label for="rankNickname">내 닉네임</label>
+            <input type="text" id="rankNickname" maxlength="12" autocomplete="off"
+              placeholder="닉네임을 적어봐" aria-label="랭킹 닉네임" />
+          </div>
+          <p class="rank-nick-note">닉네임과 기록은 지금 이 기기에만 저장돼.<span class="note-line">다른 헌터와 겨루는 서버 랭킹은 준비 중이야.</span></p>
+          <div class="rank-formula" aria-label="종합 점수 계산법">
+            <span>처치 1마리 <b>10점</b></span>
+            <span>생존 1초 <b>5점</b></span>
+            <span>보스 처치 1회 <b>500점</b></span>
+          </div>
+        </div>
+        <div class="rank-list-wrap">
+          <div class="rank-cols" aria-hidden="true">
+            <span class="c-rank">순위</span>
+            <span class="c-avatar"></span>
+            <span class="c-name">닉네임 · 기록</span>
+            <span class="c-score">종합 점수</span>
+          </div>
+          <div class="rank-scroll" id="rankScroll">
+            <p class="rank-empty-msg hidden" id="rankEmptyMsg">아직 랭킹 기록이 없어. 한 판 뛰면 여기에 올라가!</p>
+            <ol class="rank-list" id="rankList" aria-label="랭킹 목록"></ol>
+          </div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="myOverlay" role="dialog" aria-modal="true" aria-label="마이페이지">
+        <div class="shop-nav">
+          <button type="button" class="shop-nav-btn back" id="myBackBtn">← 돌아가기</button>
+          <button type="button" class="shop-nav-btn shop" id="myShopBtn">코인 상점 가기</button>
+        </div>
+        <span class="kicker"><span class="dot"></span>MY PAGE</span>
+        <h1>마이<span class="hl">페이지</span></h1>
+        <div class="my-profile" id="myProfile"></div>
+        <div class="my-stats" id="myStats"></div>
+        <div class="shop-section">
+          <h2>수집 <span class="hl">현황</span> <span id="myCollectCount"></span></h2>
+          <p>상점에서 산 꾸미기 목록이야. 눌러서 바로 착용하고, 다시 누르면 해제돼.</p>
+          <div class="my-collect" id="myCollect"></div>
+        </div>
+        <div class="shop-section">
+          <h2>영구 강화 <span class="hl">단계</span></h2>
+          <p>지금까지 올린 강화 단계야.</p>
+          <div id="myUpgrades"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+  <!-- 스크립트: 데이터 -> 오디오 -> 게임 -> UI -> 부팅 순서로 실행된다. 순서 변경 금지 -->
+  <script src="src/data/balance.js"></script>
+  <script src="src/data/monsters-dungeons.js"></script>
+  <script src="src/data/characters-jobs-shop.js"></script>
+  <script src="src/game/sprites.js"></script>
+  <script src="src/ui/dom.js"></script>
+  <script src="src/audio/sound.js"></script>
+  <script src="src/game/state.js"></script>
+  <script src="src/game/spawn-fx.js"></script>
+  <script src="src/game/levelup.js"></script>
+  <script src="src/game/combat.js"></script>
+  <script src="src/ui/hud.js"></script>
+  <script src="src/game/auto-hunt.js"></script>
+  <script src="src/game/boss-ai.js"></script>
+  <script src="src/game/update.js"></script>
+  <script src="src/game/render.js"></script>
+  <script src="src/ui/screens.js"></script>
+  <script src="src/game/boot.js"></script>
+</body>
+</html>
