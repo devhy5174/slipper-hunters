@@ -3852,6 +3852,15 @@ var CloudSync = (function () {
     push: push,
     registerNickname: registerNickname,
     fetchRanking: fetchRanking,
+    fetchOnlineCount: function () {
+      return ensureClient().then(function (c) {
+        var since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+        return c.from("ranking_entries")
+          .select("user_id", { count: "exact", head: true })
+          .gte("updated_at", since)
+          .then(function (res) { return (res && !res.error) ? res.count : null; });
+      }, function () { return null; });
+    },
     fetchMyRank: fetchMyRank,
     isLoggedIn: function () {
       return !!user && !user.is_anonymous;
