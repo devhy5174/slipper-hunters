@@ -124,9 +124,13 @@ function openNickPopup(mode, returnToLogin, returnFocus) {
   document.getElementById("nickPopupSub").textContent =
     mode === "login"
       ? "랭킹에 올라갈 이름이야. 로그인하면 계정에 고정돼."
+      : mode === "change"
+      ? "7일에 한 번 변경할 수 있어. 중복된 닉네임은 쓸 수 없어."
       : "랭킹에 올라갈 이름이야. 정하면 바로 들어갈 수 있어.";
   nickConfirmBtn.textContent =
-    mode === "login" ? "로그인하러 가기" : "시작하기";
+    mode === "login" ? "로그인하러 가기"
+    : mode === "change" ? "변경하기"
+    : "시작하기";
   // 저장된 닉네임을 채워준다. 규칙이 생기기 전 이름(ㄴㅇㅇㄷ 등)은
   // 다시 정하게 안내한다.
   var ranking = Ranking.load();
@@ -160,12 +164,13 @@ function cancelNickPopup() {
 function proceedAfterNickname() {
   closeNickPopup();
   if (nickMode === "login") {
-    // 카카오/구글 선택 화면을 보여준다. 게스트도 랭킹 등록은 되니까,
-    // 로그인은 기록 보관·닉네임 고정·기기 이동 안내로 설명한다.
-    // Supabase 키가 없으면 준비 중이라고만 알려주고 로그인된 척하지 않는다.
     loginNotice.textContent = "";
     loginOverlay.classList.remove("hidden");
     loginOverlay.scrollTop = 0;
+  } else if (nickMode === "change") {
+    renderSettingsAccount();
+    settingsOverlay.classList.remove("hidden");
+    settingsOverlay.scrollTop = 0;
   } else {
     loginOverlay.classList.add("hidden");
     enterMainFromTitle();
@@ -178,9 +183,9 @@ function setNickBusy(busy) {
   nickInput.disabled = busy;
   nickConfirmBtn.textContent = busy
     ? "확인 중…"
-    : nickMode === "login"
-      ? "로그인하러 가기"
-      : "시작하기";
+    : nickMode === "login" ? "로그인하러 가기"
+    : nickMode === "change" ? "변경하기"
+    : "시작하기";
 }
 function confirmNickname() {
   if (nickBusy) return;
@@ -213,6 +218,7 @@ function confirmNickname() {
     setNickBusy(false);
     if (res.ok) {
       Ranking.setNickname(checked.name);
+      if (nickMode === "change") localStorage.setItem(NICK_CHANGE_KEY, String(Date.now()));
       setNickMsg("");
       CloudSync.push();
       proceedAfterNickname();
@@ -374,10 +380,65 @@ var termsOverlay = document.getElementById("termsOverlay");
 var privacyOverlay = document.getElementById("privacyOverlay");
 var contactOverlay = document.getElementById("contactOverlay");
 var dataOverlay = document.getElementById("dataOverlay");
+var NICK_CHANGE_KEY = "SH_NICK_CHANGED_AT";
+var NICK_CHANGE_DAYS = 7;
+
+function nickChangeCooldownLeft() {
+  var last = Number(localStorage.getItem(NICK_CHANGE_KEY) || 0);
+  if (!last) return 0;
+  var diff = Date.now() - last;
+  var days = NICK_CHANGE_DAYS * 24 * 60 * 60 * 1000;
+  return Math.max(0, Math.ceil((days - diff) / (24 * 60 * 60 * 1000)));
+}
+
+function renderSettingsAccount() {
+  var el = document.getElementById("settingsAccountInfo");
+  if (!el) return;
+  var email = CloudSync.getEmail();
+  var provider = CloudSync.getProvider();
+  var providerLabel = provider === "google" ? "Google" : provider === "kakao" ? "Kakao" : "";
+
+  if (CloudSync.isLoggedIn()) {
+    var logoHtml = loginProviderBadge();
+    el.innerHTML =
+      '<div class="sa-row">'
+      + '<div class="sa-left">'
+      + logoHtml
+      + '<div class="sa-info">'
+      + '<span class="sa-email">' + (email || "연동된 계정") + '</span>'
+      + '<span class="sa-status">' + providerLabel + '로 연동완료</span>'
+      + '</div>'
+      + '</div>'
+      + '<button type="button" class="sa-logout-btn" id="settingsLogoutBtn">로그아웃</button>'
+      + '</div>';
+    document.getElementById("settingsLogoutBtn").addEventListener("click", function () {
+      if (!confirm("로그아웃 하면 이 기기의 로그인 상태가 해제돼. 계속할까?")) return;
+      CloudSync.signOut().then(function () {
+        renderSettingsAccount();
+        renderStartRecords();
+      });
+    });
+  } else if (CloudSync.isGuest()) {
+    el.innerHTML =
+      '<div class="sa-row">'
+      + '<div class="sa-info">'
+      + '<span class="sa-email">게스트로 플레이중</span>'
+      + '<span class="sa-status">로그인하면 기록을 계정에 보관할 수 있어</span>'
+      + '</div>'
+      + '</div>';
+  } else {
+    el.innerHTML =
+      '<div class="sa-row">'
+      + '<span class="sa-status">로그인 정보 없음</span>'
+      + '</div>';
+  }
+}
+
 document.getElementById("settingsBtn").addEventListener("click", function () {
   ensureAudio();
   playSfx("blip");
   updateSoundBtn();
+  renderSettingsAccount();
   settingsOverlay.classList.remove("hidden");
   settingsOverlay.scrollTop = 0;
 });
@@ -389,6 +450,15 @@ document
   });
 document.getElementById("setBgmBtn").addEventListener("click", toggleBgm);
 document.getElementById("setSfxBtn").addEventListener("click", toggleSfx);
+document.getElementById("changeNickBtn").addEventListener("click", function () {
+  var left = nickChangeCooldownLeft();
+  if (left > 0) {
+    alert("닉네임은 7일에 한 번 변경할 수 있어.\n변경 가능일까지 " + left + "일 남았어.");
+    return;
+  }
+  settingsOverlay.classList.add("hidden");
+  openNickPopup("change", false, document.getElementById("changeNickBtn"));
+});
 document.getElementById("termsBtn").addEventListener("click", function () {
   playSfx("blip");
   termsOverlay.classList.remove("hidden");

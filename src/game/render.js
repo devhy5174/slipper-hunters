@@ -3863,8 +3863,15 @@ var CloudSync = (function () {
       var m = user.app_metadata;
       return (m && m.provider) || null;
     },
+    getEmail: function () {
+      return (user && user.email) || "";
+    },
     getNickname: function () {
       return Ranking.load().nickname || "";
+    },
+    signOut: function () {
+      if (!client) return Promise.resolve();
+      return client.auth.signOut().then(function () { user = null; });
     },
     isGuest: function () {
       return !!user && !!user.is_anonymous;
