@@ -948,7 +948,7 @@ function updateSoundBtn() {
   [["setBgmBtn", bgmOn, "배경음악"], ["setSfxBtn", sfxOn, "효과음"]].forEach(function (row) {
     var setBtn = document.getElementById(row[0]), on = row[1], label = row[2];
     if (!setBtn) return;
-    setBtn.textContent = on ? "켜짐" : "꺼짐";
+    setBtn.textContent = "";
     setBtn.classList.toggle("off", !on);
     setBtn.setAttribute("aria-pressed", on ? "true" : "false");
     setBtn.setAttribute("aria-label", label + (on ? " 설정 켜짐, 눌러서 끄기" : " 설정 꺼짐, 눌러서 켜기"));

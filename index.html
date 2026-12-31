@@ -333,6 +333,16 @@
         <p class="login-guest-note">게스트 기록은 이 기기에만 남아. 데이터를 지우면 닉네임도 다시 등록해야 하고, 이미 다른 사람이 쓰는 닉네임은 쓸 수 없어.</p>
       </div>
 
+      <div class="nick-popup hidden" id="logoutPopup" role="dialog" aria-modal="true" aria-label="로그아웃">
+        <div class="nick-popup-card">
+          <h2>로그아웃</h2>
+          <p class="nick-popup-sub">로그아웃 하면 이 기기의 로그인 상태가 해제돼. 계속할까?</p>
+          <div class="nick-popup-btns">
+            <button type="button" class="sub-btn" id="logoutCancelBtn">취소</button>
+            <button type="button" class="big-btn" id="logoutConfirmBtn">로그아웃</button>
+          </div>
+        </div>
+      </div>
       <div class="nick-popup hidden" id="nickPopup" role="dialog" aria-modal="true" aria-labelledby="nickPopupTitle">
         <div class="nick-popup-card">
           <h2 id="nickPopupTitle">닉네임 정하기</h2>
@@ -404,11 +414,11 @@
           <p class="settings-group">게임</p>
           <div class="settings-row">
             <span>배경음악</span>
-            <button type="button" class="sound-toggle" id="setBgmBtn" aria-pressed="true" aria-label="배경음악 설정 켜짐, 눌러서 끄기">켜짐</button>
+            <button type="button" class="sound-toggle" id="setBgmBtn" aria-pressed="true" aria-label="배경음악 설정 켜짐, 눌러서 끄기"></button>
           </div>
           <div class="settings-row">
             <span>효과음</span>
-            <button type="button" class="sound-toggle" id="setSfxBtn" aria-pressed="true" aria-label="효과음 설정 켜짐, 눌러서 끄기">켜짐</button>
+            <button type="button" class="sound-toggle" id="setSfxBtn" aria-pressed="true" aria-label="효과음 설정 켜짐, 눌러서 끄기"></button>
           </div>
           <button type="button" class="settings-row" id="helpBtn"><span>도움말</span><span class="row-arrow" aria-hidden="true">›</span></button>
           <p class="settings-group">계정</p>

@@ -255,6 +255,16 @@ titleLoginBtn.addEventListener("click", function () {
 });
 nickConfirmBtn.addEventListener("click", confirmNickname);
 nickCancelBtn.addEventListener("click", cancelNickPopup);
+document.getElementById("logoutCancelBtn").addEventListener("click", function () {
+  document.getElementById("logoutPopup").classList.add("hidden");
+});
+document.getElementById("logoutConfirmBtn").addEventListener("click", function () {
+  document.getElementById("logoutPopup").classList.add("hidden");
+  CloudSync.signOut().then(function () {
+    renderSettingsAccount();
+    renderStartRecords();
+  });
+});
 nickInput.addEventListener("input", function () {
   setNickMsg("");
 });
@@ -412,11 +422,7 @@ function renderSettingsAccount() {
       + '<button type="button" class="sa-logout-btn" id="settingsLogoutBtn">로그아웃</button>'
       + '</div>';
     document.getElementById("settingsLogoutBtn").addEventListener("click", function () {
-      if (!confirm("로그아웃 하면 이 기기의 로그인 상태가 해제돼. 계속할까?")) return;
-      CloudSync.signOut().then(function () {
-        renderSettingsAccount();
-        renderStartRecords();
-      });
+      document.getElementById("logoutPopup").classList.remove("hidden");
     });
   } else if (CloudSync.isGuest()) {
     el.innerHTML =

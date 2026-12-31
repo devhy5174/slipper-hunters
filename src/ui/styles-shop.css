@@ -462,26 +462,35 @@ button.settings-row:active {
 }
 .sound-toggle {
   flex: none;
-  min-width: 76px;
-  min-height: 40px;
-  padding: 7px 16px;
-  border: 2.5px solid var(--ink);
+  position: relative;
+  width: 52px;
+  height: 30px;
   border-radius: 999px;
+  border: 2px solid var(--ink);
   background: var(--lime);
-  color: var(--ink);
-  font-size: 14.5px;
-  font-weight: 900;
-  box-shadow: 2.5px 2.5px 0 var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
   touch-action: manipulation;
+  transition: background 0.2s;
+  cursor: pointer;
 }
-.sound-toggle.off {
+.sound-toggle::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform 0.2s;
+}
+.sound-toggle[aria-pressed="true"]::after {
+  transform: translateX(22px);
+}
+.sound-toggle.off, .sound-toggle[aria-pressed="false"] {
   background: #d8d3bd;
-  color: #7a7663;
 }
-.sound-toggle:active {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 var(--ink);
-}
+
 .doc-body {
   width: min(560px, 100%);
   margin-top: 14px;
