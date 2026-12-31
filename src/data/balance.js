@@ -41,36 +41,74 @@ var BALANCE = {
   // 쿨타임 0.85초로 기존 주먹(0.55초) 수준으로 짧게 잡고, 대신
   // 한 방 피해는 주먹(14~20)보다 조금만 세게 해서 과하지 않게 했다.
   skills: {
-    job:   { frames: "attack", dur: 0.48, fireAt: 0.26, cooldown: 0.85,
-             dmgMin: 16, dmgMax: 22, range: 200, knock: 420 },
+    job: {
+      frames: "attack",
+      dur: 0.48,
+      fireAt: 0.26,
+      cooldown: 0.85,
+      dmgMin: 16,
+      dmgMax: 22,
+      range: 200,
+      knock: 420,
+    },
     // 발차기(1번, 전 직업 공통 기본공격): 발이 뻗는 프레임에 신발 색
     // 슬리퍼가 한 마리에게 날아가고 부메랑으로 돌아온다
-    kick:  { frames: "kick", dur: 0.46, fireAt: 0.24, cooldown: 1.6,
-             dmgMin: 20, dmgMax: 28, range: 172, arcDot: -0.35, knock: 460,
-             projSpeed: 560 },
+    kick: {
+      frames: "kick",
+      dur: 0.46,
+      fireAt: 0.24,
+      cooldown: 1.6,
+      dmgMin: 20,
+      dmgMax: 28,
+      range: 172,
+      arcDot: -0.35,
+      knock: 460,
+      projSpeed: 560,
+    },
     // 별 마법(3번): 마법사는 기존 유도 별 그대로, 전사 왕슬리퍼 회전
     // 베기 / 궁수 빛화살 난사 / 폭탄술사 폭탄 뿌리기로 대체된다.
     // 피해·쿨타임은 전 직업 공통으로 기존 별 마법 수준 유지
     // (여러 마리를 맞히는 직업 스킬은 한 마리당 배율로 나눈다).
-    star:  { frames: "cast", dur: 0.58, fireAt: 0.34, cooldown: 1.8,
-             dmgMin: 22, dmgMax: 30, projSpeed: 430, knock: 170 },
+    star: {
+      frames: "cast",
+      dur: 0.58,
+      fireAt: 0.34,
+      cooldown: 1.8,
+      dmgMin: 22,
+      dmgMax: 30,
+      projSpeed: 430,
+      knock: 170,
+    },
     // 방어 스킬(4번): 옛 컬러빛 투사체를 직업별 방어로 교체했다.
     // 내부 키는 기존 lime를 유지해 쿨타임·버튼·강화 카드 연결을
     // 그대로 쓴다. 피해는 없고 밀어내기·회피·접근 차단만 한다.
     // 직업별 쿨타임·동작 시간은 skillDef에서 덮어쓴다
     // (전사 6.5초 / 궁수 8.5초 / 마법사 7초 / 폭탄술사 9.5초).
-    lime:  { frames: "cast", dur: 0.55, fireAt: 0.18, cooldown: 7,
-             knock: 520 },
+    lime: { frames: "cast", dur: 0.55, fireAt: 0.18, cooldown: 7, knock: 520 },
     // 땅찍기(5번): 직업마다 연출·범위 모양이 다르다(전사 금빛 충격파 /
     // 궁수 부채꼴 화살비 / 폭탄술사 대폭발 / 마법사 기존 회전 땅찍기).
     // 피해·쿨타임은 전 직업 공통으로 기존 수준 유지.
-    spin:  { frames: "spin", dur: 0.95, fireAt: 0.62, cooldown: 6,
-             dmgMin: 34, dmgMax: 46, knock: 560 },
+    spin: {
+      frames: "spin",
+      dur: 0.95,
+      fireAt: 0.62,
+      cooldown: 6,
+      dmgMin: 34,
+      dmgMax: 46,
+      knock: 560,
+    },
     // 필살기(6번): Lv.5 해금, 화면 전체. 변신 연출은 이때만 나온다. 전사 거대 왕슬리퍼 /
     // 궁수 빛 화살 폭풍 / 폭탄술사 연쇄 대폭발 / 마법사는 캐릭터마다
     // 연출이 다른 기존 필살기 그대로. 피해·쿨타임 공통 유지.
-    ult:   { frames: "cast", dur: 0.72, fireAt: 0.36, cooldown: 20,
-             dmgMin: 72, dmgMax: 96, knock: 420 }
+    ult: {
+      frames: "cast",
+      dur: 0.72,
+      fireAt: 0.36,
+      cooldown: 20,
+      dmgMin: 72,
+      dmgMax: 96,
+      knock: 420,
+    },
   },
 
   // ----- 직업 (1.5단계) -----
@@ -81,37 +119,114 @@ var BALANCE = {
   // 직업별 단일 대상 DPS(기본): 전사 약 16.5(부채꼴) / 궁수 약 17.7(관통) /
   // 마법사 약 11.7(넓은 범위) / 폭탄술사 약 14.1(폭발). 범위·속도·체력으로 균형.
   jobs: {
-    warrior: { hpBonus: 40, speedMul: 0.92, // 하트 7개, 이동 살짝 느림
-      basic: { cooldown: 1.15, dmgMin: 16, dmgMax: 22, range: 132,
-               halfAngle: 1.08, knock: 400 },
+    warrior: {
+      hpBonus: 40,
+      speedMul: 0.92, // 하트 7개, 이동 살짝 느림
+      basic: {
+        cooldown: 1.15,
+        dmgMin: 16,
+        dmgMax: 22,
+        range: 132,
+        halfAngle: 1.08,
+        knock: 400,
+      },
       // 직업 스킬: 왕슬리퍼 큰 내려찍기 (기본 휘두르기보다 넓고 세게)
-      skill: { frames: "attack", dur: 0.52, fireAt: 0.30, cooldown: 0.85,
-               dmgMin: 20, dmgMax: 27, range: 172, halfAngle: 1.22, knock: 560 } },
-    archer: { hpBonus: 0, speedMul: 1.14, // 하트 5개, 이동 빠름
+      skill: {
+        frames: "attack",
+        dur: 0.52,
+        fireAt: 0.3,
+        cooldown: 0.85,
+        dmgMin: 20,
+        dmgMax: 27,
+        range: 172,
+        halfAngle: 1.22,
+        knock: 560,
+      },
+    },
+    archer: {
+      hpBonus: 0,
+      speedMul: 1.14, // 하트 5개, 이동 빠름
       // 화살 거리는 짧게 시작한다(기본 340 / 스킬 380). '화살 더 멀리'
       // 카드로 +16%씩 길어져 최대 1.7배(578 / 646)에서 멈추고, 그 뒤
       // 카드는 피해로 전환된다 (archerRangeMul / ARCHER_RANGE_CAP).
-      basic: { cooldown: 0.62, dmgMin: 9, dmgMax: 13, range: 340,
-               projSpeed: 740, hitWidth: 34, knock: 130 },
+      basic: {
+        cooldown: 0.62,
+        dmgMin: 9,
+        dmgMax: 13,
+        range: 340,
+        projSpeed: 740,
+        hitWidth: 34,
+        knock: 130,
+      },
       // 직업 스킬: 관통 화살 한 발 (기본 화살보다 굵고 세게 일직선 관통.
       // 여러 발을 쏘는 건 3번 빛화살 난사 몫이라 겹치지 않는다)
-      skill: { frames: "attack", dur: 0.44, fireAt: 0.26, cooldown: 0.85,
-               dmgMin: 20, dmgMax: 28, range: 380, projSpeed: 830,
-               hitWidth: 44, knock: 220 } },
-    mage: { hpBonus: 0, speedMul: 1.0,
-      basic: { cooldown: 2.4, dmgMin: 24, dmgMax: 32, range: 560,
-               radius: 122, fallDelay: 0.48, knock: 280 },
+      skill: {
+        frames: "attack",
+        dur: 0.44,
+        fireAt: 0.26,
+        cooldown: 0.85,
+        dmgMin: 20,
+        dmgMax: 28,
+        range: 380,
+        projSpeed: 830,
+        hitWidth: 44,
+        knock: 220,
+      },
+    },
+    mage: {
+      hpBonus: 0,
+      speedMul: 1.0,
+      basic: {
+        cooldown: 2.4,
+        dmgMin: 24,
+        dmgMax: 32,
+        range: 560,
+        radius: 122,
+        fallDelay: 0.48,
+        knock: 280,
+      },
       // 직업 스킬: 강화 별비 (보랏빛 별 5개가 넓게, 한 마리는 한 번만 맞는다)
-      skill: { frames: "cast", dur: 0.52, fireAt: 0.30, cooldown: 0.85,
-               dmgMin: 16, dmgMax: 23, range: 620, radius: 84, stars: 5,
-               spread: 118, fallDelay: 0.38, knock: 300 } },
-    bomber: { hpBonus: 20, speedMul: 0.97, // 하트 6개
-      basic: { cooldown: 1.7, dmgMin: 20, dmgMax: 28, range: 500,
-               radius: 96, throwTime: 0.55, knock: 480 },
+      skill: {
+        frames: "cast",
+        dur: 0.52,
+        fireAt: 0.3,
+        cooldown: 0.85,
+        dmgMin: 16,
+        dmgMax: 23,
+        range: 620,
+        radius: 84,
+        stars: 5,
+        spread: 118,
+        fallDelay: 0.38,
+        knock: 300,
+      },
+    },
+    bomber: {
+      hpBonus: 20,
+      speedMul: 0.97, // 하트 6개
+      basic: {
+        cooldown: 1.7,
+        dmgMin: 20,
+        dmgMax: 28,
+        range: 500,
+        radius: 96,
+        throwTime: 0.55,
+        knock: 480,
+      },
       // 직업 스킬: 폭탄 3개가 차례로 폭발 (한 개 피해는 낮게)
-      skill: { frames: "attack", dur: 0.48, fireAt: 0.26, cooldown: 0.85,
-               dmgMin: 8, dmgMax: 13, range: 560, radius: 94,
-               throwTime: 0.5, knock: 460 } }
+      skill: {
+        frames: "attack",
+        dur: 0.48,
+        fireAt: 0.26,
+        cooldown: 0.85,
+        dmgMin: 8,
+        dmgMax: 13,
+        range: 560,
+        radius: 94,
+        throwTime: 0.5,
+        knock: 460,
+      },
+    },
   },
 
   // ----- 젤리 -----
@@ -126,18 +241,70 @@ var BALANCE = {
   monsterSpeedPerSecLate: 0.05, // 무한 구간 속도 증가(초당)
   monsterLevelSpeedStep: 0.005, // Lv.6부터 레벨당 젤리 속도 +0.5%
   monsterSpeedCap: 88, // 무한 구간에서는 상한도 조금씩 풀린다 (monsterSpeedAt)
-  expByType: { normal: 12, fast: 12, tank: 30, spit: 18, gold: 20, split: 16,
-               splitMini: 6, boom: 16, bigtank: 42, zombie: 24,
-               slipper: 12, flip: 12, ugg: 36, heel: 20 },
-  coinChanceByType: { normal: 0.28, fast: 0.32, tank: 1, spit: 0.5, gold: 1,
-                      split: 0.4, splitMini: 0.2, boom: 0.45, bigtank: 1, zombie: 0.5,
-                      slipper: 0.28, flip: 0.32, ugg: 1, heel: 0.5 },
-  coinValueByType: { normal: 1, fast: 1, tank: 2, spit: 2, gold: 30,
-                     split: 2, splitMini: 1, boom: 2, bigtank: 4, zombie: 3,
-                     slipper: 1, flip: 1, ugg: 3, heel: 2 },
-  heartChanceByType: { normal: 0.08, fast: 0.05, tank: 0.35, spit: 0.12, gold: 0,
-                       split: 0.1, splitMini: 0.04, boom: 0.1, bigtank: 0.4, zombie: 0.14,
-                       slipper: 0.08, flip: 0.05, ugg: 0.35, heel: 0.12 },
+  expByType: {
+    normal: 12,
+    fast: 12,
+    tank: 30,
+    spit: 18,
+    gold: 20,
+    split: 16,
+    splitMini: 6,
+    boom: 16,
+    bigtank: 42,
+    zombie: 24,
+    slipper: 12,
+    flip: 12,
+    ugg: 36,
+    heel: 20,
+  },
+  coinChanceByType: {
+    normal: 0.28,
+    fast: 0.32,
+    tank: 1,
+    spit: 0.5,
+    gold: 1,
+    split: 0.4,
+    splitMini: 0.2,
+    boom: 0.45,
+    bigtank: 1,
+    zombie: 0.5,
+    slipper: 0.28,
+    flip: 0.32,
+    ugg: 1,
+    heel: 0.5,
+  },
+  coinValueByType: {
+    normal: 1,
+    fast: 1,
+    tank: 2,
+    spit: 2,
+    gold: 30,
+    split: 2,
+    splitMini: 1,
+    boom: 2,
+    bigtank: 4,
+    zombie: 3,
+    slipper: 1,
+    flip: 1,
+    ugg: 3,
+    heel: 2,
+  },
+  heartChanceByType: {
+    normal: 0.08,
+    fast: 0.05,
+    tank: 0.35,
+    spit: 0.12,
+    gold: 0,
+    split: 0.1,
+    splitMini: 0.04,
+    boom: 0.1,
+    bigtank: 0.4,
+    zombie: 0.14,
+    slipper: 0.08,
+    flip: 0.05,
+    ugg: 0.35,
+    heel: 0.12,
+  },
 
   // 시간 구간별 밀도: [구간 끝(초), 동시 생존 상한, 스폰 간격(초)]
   density: [
@@ -146,15 +313,35 @@ var BALANCE = {
     [90, 8, 1.15],
     [120, 8, 1.1],
     [140, 9, 1.0],
-    [180, 6, 1.45] // 보스전: 일반 젤리는 얇게
+    [180, 6, 1.45], // 보스전: 일반 젤리는 얇게
   ],
 
   // ----- 이벤트 (약 30초마다) -----
   events: [
-    { at: 30, kind: "rush", title: "젤리 러시!", sub: "빠른 젤리가 한쪽에서 몰려와!" },
-    { at: 60, kind: "ring", title: "포위 링!", sub: "젤리가 빙 둘러쌌어. 한쪽을 뚫어!" },
-    { at: 90, kind: "drop", title: "아이템 드롭!", sub: "하트와 코인 주머니, 폭탄이 떨어졌어!" },
-    { at: 120, kind: "ringRush", title: "마지막 포위!", sub: "보스 전에 한 번 더 몰려와!" }
+    {
+      at: 30,
+      kind: "rush",
+      title: "젤리 러시!",
+      sub: "빠른 젤리가 한쪽에서 몰려와!",
+    },
+    {
+      at: 60,
+      kind: "ring",
+      title: "포위 링!",
+      sub: "젤리가 빙 둘러쌌어. 한쪽을 뚫어!",
+    },
+    {
+      at: 90,
+      kind: "drop",
+      title: "아이템 드롭!",
+      sub: "하트와 코인 주머니, 폭탄이 떨어졌어!",
+    },
+    {
+      at: 120,
+      kind: "ringRush",
+      title: "마지막 포위!",
+      sub: "보스 전에 한 번 더 몰려와!",
+    },
   ],
   rushCount: 7,
   ringCount: 9,
@@ -200,7 +387,7 @@ var BALANCE = {
   hitStopTank: 0.06,
   hitStopBoss: 0.14,
   comboWindow: 2.5, // 이 시간 안에 다음 처치가 이어지면 콤보 유지
-  bombDamage: 90 // 젤리 폭탄(선택지·아이템) 피해
+  bombDamage: 90, // 젤리 폭탄(선택지·아이템) 피해
 };
 
 // 레벨업에 필요한 경험치. 상한 없음.
@@ -218,9 +405,10 @@ function expNeed(level) {
 // 처치 경험치도 후반에 조금씩 늘어난다. 요구량이 완만히 오르는 만큼
 // 획득량도 같이 올라서 Lv.20 이상이 무한 구간에서 닿을 수 있게 한다.
 function expValueAt(base, elapsed, level) {
-  var mul = 1
-    + Math.max(0, elapsed - BALANCE.bossAt) / 240 // 보스전부터 분당 약 +25%
-    + Math.min(0.45, Math.max(0, (level || 1) - 15) * 0.03); // Lv.16부터 레벨당 +3% (상한 +45%)
+  var mul =
+    1 +
+    Math.max(0, elapsed - BALANCE.bossAt) / 240 + // 보스전부터 분당 약 +25%
+    Math.min(0.45, Math.max(0, (level || 1) - 15) * 0.03); // Lv.16부터 레벨당 +3% (상한 +45%)
   return Math.round(base * mul);
 }
 
@@ -235,10 +423,13 @@ function densityAt(elapsed, endless) {
     var overMin = Math.max(0, elapsed - BALANCE.stageDuration) / 60;
     return {
       cap: Math.min(13, 8 + Math.floor(overMin * 1.2)),
-      interval: Math.max(0.72, 1.08 - overMin * 0.09)
+      interval: Math.max(0.72, 1.08 - overMin * 0.09),
     };
   }
-  for (var di2 = 0; di2 < BALANCE.density.length; di2++) { var until = BALANCE.density[di2][0], cap = BALANCE.density[di2][1], interval = BALANCE.density[di2][2];
+  for (var di2 = 0; di2 < BALANCE.density.length; di2++) {
+    var until = BALANCE.density[di2][0],
+      cap = BALANCE.density[di2][1],
+      interval = BALANCE.density[di2][2];
     if (elapsed < until) return { cap: cap, interval: interval };
   }
   var last = BALANCE.density[BALANCE.density.length - 1];
@@ -248,53 +439,67 @@ function densityAt(elapsed, endless) {
 // 젤리 체력: 시간(180초 이후 더 가파르게) + 플레이어 레벨로 점진 증가
 function monsterHpAt(elapsed, level) {
   var t = Math.max(0, elapsed);
-  var hp = BALANCE.monsterHpBase
-    + BALANCE.monsterHpPerSec * Math.min(t, BALANCE.stageDuration)
-    + BALANCE.monsterHpPerSecLate * Math.max(0, t - BALANCE.stageDuration);
+  var hp =
+    BALANCE.monsterHpBase +
+    BALANCE.monsterHpPerSec * Math.min(t, BALANCE.stageDuration) +
+    BALANCE.monsterHpPerSecLate * Math.max(0, t - BALANCE.stageDuration);
   hp *= 1 + Math.max(0, (level || 1) - 5) * BALANCE.monsterLevelHpStep;
   // 무한 구간에서는 분마다 배율이 쌓인다. 레벨업 카드의 곱연산 성장을
   // 선형 증가만으로는 못 따라가서, 결국 벽이 오도록 하는 장치다.
-  hp *= Math.pow(BALANCE.monsterHpEndlessMul,
-    Math.max(0, t - BALANCE.stageDuration) / 60);
+  hp *= Math.pow(
+    BALANCE.monsterHpEndlessMul,
+    Math.max(0, t - BALANCE.stageDuration) / 60,
+  );
   return hp;
 }
 
 // 젤리 속도: 시간 + 레벨로 조금씩, 상한도 무한 구간에서 천천히 풀린다
 function monsterSpeedAt(elapsed, level) {
   var t = Math.max(0, elapsed);
-  var cap = BALANCE.monsterSpeedCap + Math.min(26,
-    Math.max(0, t - BALANCE.stageDuration) * 0.045
-    + Math.max(0, (level || 1) - 15) * 0.7);
-  var speed = (BALANCE.monsterSpeedBase
-    + BALANCE.monsterSpeedPerSec * Math.min(t, BALANCE.stageDuration)
-    + BALANCE.monsterSpeedPerSecLate * Math.max(0, t - BALANCE.stageDuration))
-    * (1 + Math.max(0, (level || 1) - 5) * BALANCE.monsterLevelSpeedStep);
+  var cap =
+    BALANCE.monsterSpeedCap +
+    Math.min(
+      26,
+      Math.max(0, t - BALANCE.stageDuration) * 0.045 +
+        Math.max(0, (level || 1) - 15) * 0.7,
+    );
+  var speed =
+    (BALANCE.monsterSpeedBase +
+      BALANCE.monsterSpeedPerSec * Math.min(t, BALANCE.stageDuration) +
+      BALANCE.monsterSpeedPerSecLate * Math.max(0, t - BALANCE.stageDuration)) *
+    (1 + Math.max(0, (level || 1) - 5) * BALANCE.monsterLevelSpeedStep);
   return Math.min(cap, speed);
 }
 
 // 보스 강함: 등장 시점(140초 기준)과 플레이어 레벨 반영.
 // 첫 보스는 레벨이 15 이하면 기존 체력 그대로라 클리어 감각이 유지된다.
 function bossScaleAt(elapsed, level) {
-  return (1
-    + Math.max(0, elapsed - BALANCE.bossAt) * BALANCE.bossHpTimeStep
-    + Math.max(0, (level || 1) - 15) * BALANCE.bossHpLevelStep)
-    * Math.pow(BALANCE.bossHpEndlessMul,
-        Math.max(0, elapsed - BALANCE.stageDuration) / 60);
+  return (
+    (1 +
+      Math.max(0, elapsed - BALANCE.bossAt) * BALANCE.bossHpTimeStep +
+      Math.max(0, (level || 1) - 15) * BALANCE.bossHpLevelStep) *
+    Math.pow(
+      BALANCE.bossHpEndlessMul,
+      Math.max(0, elapsed - BALANCE.stageDuration) / 60,
+    )
+  );
 }
 function bossHpAt(elapsed, level) {
-  var base = (typeof dungeonDef === "function" && dungeonDef().bossHp)
-    || BALANCE.bossHp;
+  var base =
+    (typeof dungeonDef === "function" && dungeonDef().bossHp) || BALANCE.bossHp;
   // 첫 보스는 던전별 지정 체력 그대로. 클리어 후 재등장 보스만
   // 시간·레벨·무한 구간 배율로 더 강해진다.
   if (!endless) return base;
   return Math.round(base * bossScaleAt(elapsed, level));
 }
 function bossSpeedAt(elapsed, level) {
-  var bonus = Math.min(BALANCE.bossSpeedCapBonus,
-    Math.max(0, elapsed - BALANCE.bossAt) * BALANCE.bossSpeedTimeStep
-    + Math.max(0, (level || 1) - 15) * BALANCE.bossSpeedLevelStep);
-  var speedMul = (typeof dungeonDef === "function" && dungeonDef().speedMul) || 1;
+  var bonus = Math.min(
+    BALANCE.bossSpeedCapBonus,
+    Math.max(0, elapsed - BALANCE.bossAt) * BALANCE.bossSpeedTimeStep +
+      Math.max(0, (level || 1) - 15) * BALANCE.bossSpeedLevelStep,
+  );
+  var speedMul =
+    (typeof dungeonDef === "function" && dungeonDef().speedMul) || 1;
   return (BALANCE.bossSpeed + bonus) * speedMul;
 }
-"use strict";
-
+("use strict");

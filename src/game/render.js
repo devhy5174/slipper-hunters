@@ -21,8 +21,12 @@ function drawCrescentShape(x, y, r, rot) {
 // drawn live, on top of the cached backdrop.
 var bgCache = null;
 function drawBackground() {
-  if (!bgCache || bgCache.width !== canvas.width ||
-      bgCache.height !== canvas.height || bgCache.dungeon !== currentDungeon) {
+  if (
+    !bgCache ||
+    bgCache.width !== canvas.width ||
+    bgCache.height !== canvas.height ||
+    bgCache.dungeon !== currentDungeon
+  ) {
     bgCache = document.createElement("canvas");
     bgCache.width = canvas.width;
     bgCache.height = canvas.height;
@@ -37,12 +41,26 @@ function drawBackground() {
     g.fillStyle = grad;
     g.fillRect(0, 0, W, H);
     // soft colour pools
-    var pool = g.createRadialGradient(W * 0.22, H * 0.3, 10, W * 0.22, H * 0.3, W * 0.55);
+    var pool = g.createRadialGradient(
+      W * 0.22,
+      H * 0.3,
+      10,
+      W * 0.22,
+      H * 0.3,
+      W * 0.55,
+    );
     pool.addColorStop(0, theme.pool);
     pool.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = pool;
     g.fillRect(0, 0, W, H);
-    var pool2 = g.createRadialGradient(W * 0.82, H * 0.78, 10, W * 0.82, H * 0.78, W * 0.5);
+    var pool2 = g.createRadialGradient(
+      W * 0.82,
+      H * 0.78,
+      10,
+      W * 0.82,
+      H * 0.78,
+      W * 0.5,
+    );
     pool2.addColorStop(0, theme.pool2);
     pool2.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = pool2;
@@ -51,18 +69,40 @@ function drawBackground() {
     g.strokeStyle = "rgba(233,228,255,.07)";
     g.lineWidth = 1;
     g.beginPath();
-    for (var gx = 22; gx < W; gx += 44) { g.moveTo(gx, 0); g.lineTo(gx, H); }
-    for (var gy = 22; gy < H; gy += 44) { g.moveTo(0, gy); g.lineTo(W, gy); }
+    for (var gx = 22; gx < W; gx += 44) {
+      g.moveTo(gx, 0);
+      g.lineTo(gx, H);
+    }
+    for (var gy = 22; gy < H; gy += 44) {
+      g.moveTo(0, gy);
+      g.lineTo(W, gy);
+    }
     g.stroke();
     // centre ring
     g.strokeStyle = theme.ring;
     g.lineWidth = 2.5;
     g.beginPath();
-    g.ellipse(W / 2, H * 0.55, Math.min(W, H) * 0.3, Math.min(W, H) * 0.3 * 0.62, 0, 0, Math.PI * 2);
+    g.ellipse(
+      W / 2,
+      H * 0.55,
+      Math.min(W, H) * 0.3,
+      Math.min(W, H) * 0.3 * 0.62,
+      0,
+      0,
+      Math.PI * 2,
+    );
     g.stroke();
     g.strokeStyle = "rgba(233,228,255,.12)";
     g.beginPath();
-    g.ellipse(W / 2, H * 0.55, Math.min(W, H) * 0.3 * 0.72, Math.min(W, H) * 0.3 * 0.45, 0, 0, Math.PI * 2);
+    g.ellipse(
+      W / 2,
+      H * 0.55,
+      Math.min(W, H) * 0.3 * 0.72,
+      Math.min(W, H) * 0.3 * 0.45,
+      0,
+      0,
+      Math.PI * 2,
+    );
     g.stroke();
   }
   // opaque base first (covers the shake margin), then the backdrop:
@@ -108,50 +148,108 @@ function archerPose() {
   // 조준(3)→당기기(4)→꽉 당기기(5)→발사(6). 필살기는 하늘을 향해
   // 쏘는 각도로 기울인다. 난사는 화살이 차례로 나가는 동안
   // 꽉 당기기(5)와 발사(6)를 번갈아 반복해 계속 쏘는 모습이 된다.
-  if (hero.action && (hero.action.kind === "job" || hero.action.kind === "star" ||
-                      hero.action.kind === "lime" ||
-                      hero.action.kind === "spin" ||
-                      hero.action.kind === "ult") && hero.hitT <= 0) {
+  if (
+    hero.action &&
+    (hero.action.kind === "job" ||
+      hero.action.kind === "star" ||
+      hero.action.kind === "lime" ||
+      hero.action.kind === "spin" ||
+      hero.action.kind === "ult") &&
+    hero.hitT <= 0
+  ) {
     var act = hero.action;
-    var ang = act.kind === "ult" ? -Math.PI / 2 + hero.face * 0.38
-      : (!act.fired && act.target && !act.target.dead && act.target.dying <= 0)
-      ? Math.atan2(monCenterY(act.target) - heroCenterY(), act.target.x - hero.x)
-      : (act.ang || 0);
-    var face = act.kind === "ult" ? hero.face : (Math.cos(ang) >= 0 ? 1 : -1);
-    var frame = act.kind === "job"
-      ? (act.t < 0.10 ? 3 : act.t < 0.18 ? 4 : !act.fired ? 5 : 6)
-      : act.kind === "star"
-      ? (act.t < 0.12 ? 3 : act.t < 0.24 ? 4 : !act.fired ? 5
-         : reduced ? 6
-         : Math.floor((act.t - 0.34) / 0.09) % 2 === 0 ? 6 : 5)
-      : act.kind === "lime"
-      ? (act.t < 0.07 ? 3 : !act.fired ? 4 : 5)
-      : act.kind === "spin"
-      ? (act.t < 0.2 ? 3 : act.t < 0.44 ? 4 : !act.fired ? 5 : 6)
-      : (act.t < 0.12 ? 3 : act.t < 0.26 ? 4 : !act.fired ? 5 : 6);
+    var ang =
+      act.kind === "ult"
+        ? -Math.PI / 2 + hero.face * 0.38
+        : !act.fired && act.target && !act.target.dead && act.target.dying <= 0
+          ? Math.atan2(
+              monCenterY(act.target) - heroCenterY(),
+              act.target.x - hero.x,
+            )
+          : act.ang || 0;
+    var face = act.kind === "ult" ? hero.face : Math.cos(ang) >= 0 ? 1 : -1;
+    var frame =
+      act.kind === "job"
+        ? act.t < 0.1
+          ? 3
+          : act.t < 0.18
+            ? 4
+            : !act.fired
+              ? 5
+              : 6
+        : act.kind === "star"
+          ? act.t < 0.12
+            ? 3
+            : act.t < 0.24
+              ? 4
+              : !act.fired
+                ? 5
+                : reduced
+                  ? 6
+                  : Math.floor((act.t - 0.34) / 0.09) % 2 === 0
+                    ? 6
+                    : 5
+          : act.kind === "lime"
+            ? act.t < 0.07
+              ? 3
+              : !act.fired
+                ? 4
+                : 5
+            : act.kind === "spin"
+              ? act.t < 0.2
+                ? 3
+                : act.t < 0.44
+                  ? 4
+                  : !act.fired
+                    ? 5
+                    : 6
+              : act.t < 0.12
+                ? 3
+                : act.t < 0.26
+                  ? 4
+                  : !act.fired
+                    ? 5
+                    : 6;
     return {
-      job: "archer", frame: frame,
-      face: face, tilt: poseTilt(ang, face),
-      scale: act.kind === "job" ? 1.14 : act.kind === "star" ? 1.18
-           : act.kind === "lime" ? 1.08
-           : act.kind === "spin" ? 1.3 : 1.36
+      job: "archer",
+      frame: frame,
+      face: face,
+      tilt: poseTilt(ang, face),
+      scale:
+        act.kind === "job"
+          ? 1.14
+          : act.kind === "star"
+            ? 1.18
+            : act.kind === "lime"
+              ? 1.08
+              : act.kind === "spin"
+                ? 1.3
+                : 1.36,
     };
   }
   if (hero.action || hero.hitT > 0) return null;
   if (hero.archerPoseT > 0) {
     var f = hero.archerFace || hero.face;
-    return { job: "archer", frame: 6, face: f, tilt: poseTilt(hero.archerAng || 0, f),
-             scale: hero.archerPoseScale || 1 };
+    return {
+      job: "archer",
+      frame: 6,
+      face: f,
+      tilt: poseTilt(hero.archerAng || 0, f),
+      scale: hero.archerPoseScale || 1,
+    };
   }
   if (basicCd > 0 && basicCd <= 0.21) {
-    var target = nearestMonster(jobBalance().basic.range * archerRangeMul() * SF);
+    var target = nearestMonster(
+      jobBalance().basic.range * archerRangeMul() * SF,
+    );
     if (!target) return null;
     var face = target.x >= hero.x ? 1 : -1;
     var ang = Math.atan2(monCenterY(target) - heroCenterY(), target.x - hero.x);
     return {
       job: "archer",
       frame: basicCd > 0.14 ? 3 : basicCd > 0.07 ? 4 : 5,
-      face: face, tilt: poseTilt(ang, face)
+      face: face,
+      tilt: poseTilt(ang, face),
     };
   }
   return null;
@@ -172,10 +270,14 @@ function warriorWhirlPose() {
   var turns = reduced ? 1 : 2;
   var startAng = whirl.face > 0 ? 0 : Math.PI;
   var angle = startAng + whirl.dir * turns * Math.PI * 2 * eased;
-  var side = Math.cos(angle);   // -1 왼쪽 · 1 오른쪽
-  var depth = Math.sin(angle);  // 1 앞쪽 · -1 뒤쪽
-  var face, frame = 5, bodyFrame = null;
-  var canvasW = 320, imgH = 292, scaleX;
+  var side = Math.cos(angle); // -1 왼쪽 · 1 오른쪽
+  var depth = Math.sin(angle); // 1 앞쪽 · -1 뒤쪽
+  var face,
+    frame = 5,
+    bodyFrame = null;
+  var canvasW = 320,
+    imgH = 292,
+    scaleX;
   if (Math.abs(side) >= 0.58) {
     face = side >= 0 ? 1 : -1;
     scaleX = face * (0.74 + Math.abs(side) * 0.26);
@@ -193,12 +295,23 @@ function warriorWhirlPose() {
     scaleX = face * (0.8 + Math.abs(depth) * 0.2);
   }
   return {
-    job: "warrior", frame: frame, bodyFrame: bodyFrame,
-    canvasW: canvasW, imgH: imgH, face: face, scaleX: scaleX,
+    job: "warrior",
+    frame: frame,
+    bodyFrame: bodyFrame,
+    canvasW: canvasW,
+    imgH: imgH,
+    face: face,
+    scaleX: scaleX,
     tilt: (hero.whirlLean || 0) + depth * whirl.dir * 0.035,
-    scale: 1.5, whirl: true, angle: angle, progress: p,
-    side: side, depth: depth, dir: whirl.dir, design: whirl.design,
-    bob: (reduced ? 2 : 4.5) * Math.abs(depth) * SF
+    scale: 1.5,
+    whirl: true,
+    angle: angle,
+    progress: p,
+    side: side,
+    depth: depth,
+    dir: whirl.dir,
+    design: whirl.design,
+    bob: (reduced ? 2 : 4.5) * Math.abs(depth) * SF,
   };
 }
 // 전사 휘두르기 포즈: 휘두르기 직전 0.2초 동안 잡기(2)→머리 위로
@@ -215,13 +328,16 @@ function warriorPose() {
   if (hero.action && hero.action.kind === "lime" && hero.hitT <= 0) {
     var defAct = hero.action;
     var defFace = defAct.defenseDir
-      ? (defAct.defenseDir.x >= 0 ? 1 : -1) : hero.face;
+      ? defAct.defenseDir.x >= 0
+        ? 1
+        : -1
+      : hero.face;
     return {
       job: "warrior",
       frame: defAct.fired ? 5 : 2,
       face: defFace,
       tilt: poseTilt(defAct.ang || 0, defFace) * 0.45,
-      scale: 1.22
+      scale: 1.22,
     };
   }
   // 회전 베기 준비: 잡기(2)→들어올리기(3), 회전이 끝난 직후에는
@@ -231,31 +347,61 @@ function warriorPose() {
     var starFace = starAct.face || hero.face;
     return {
       job: "warrior",
-      frame: starAct.fired ? 5 : (starAct.t < 0.16 ? 2 : 3),
+      frame: starAct.fired ? 5 : starAct.t < 0.16 ? 2 : 3,
       face: starFace,
       tilt: poseTilt(starAct.ang || 0, starFace) * 0.3,
-      scale: 1.2
+      scale: 1.2,
     };
   }
   // 직업 스킬(왕슬리퍼 내려찍기)·왕슬리퍼 땅찍기·거대 왕슬리퍼:
   // 잡기(2)→들어올리기(3)→내려찍기(4)→마무리(5). 땅찍기는 슬리퍼를
   // 더 크게(scale) 들어올렸다가 충격파와 같은 순간에 내려찍는다.
-  if (hero.action && (hero.action.kind === "job" || hero.action.kind === "spin" ||
-                      hero.action.kind === "ult") && hero.hitT <= 0) {
+  if (
+    hero.action &&
+    (hero.action.kind === "job" ||
+      hero.action.kind === "spin" ||
+      hero.action.kind === "ult") &&
+    hero.hitT <= 0
+  ) {
     var act = hero.action;
-    var ang = (!act.fired && act.target && !act.target.dead && act.target.dying <= 0)
-      ? Math.atan2(monCenterY(act.target) - heroCenterY(), act.target.x - hero.x)
-      : (act.ang || 0);
+    var ang =
+      !act.fired && act.target && !act.target.dead && act.target.dying <= 0
+        ? Math.atan2(
+            monCenterY(act.target) - heroCenterY(),
+            act.target.x - hero.x,
+          )
+        : act.ang || 0;
     var face = Math.cos(ang) >= 0 ? 1 : -1;
-    var frame = act.kind === "job"
-      ? (act.t < 0.14 ? 2 : act.t < 0.30 ? 3 : act.t < 0.43 ? 4 : 5)
-      : act.kind === "spin"
-      ? (act.t < 0.22 ? 2 : act.t < 0.62 ? 3 : act.t < 0.82 ? 4 : 5)
-      : (act.t < 0.12 ? 2 : act.t < 0.36 ? 3 : act.t < 0.56 ? 4 : 5);
+    var frame =
+      act.kind === "job"
+        ? act.t < 0.14
+          ? 2
+          : act.t < 0.3
+            ? 3
+            : act.t < 0.43
+              ? 4
+              : 5
+        : act.kind === "spin"
+          ? act.t < 0.22
+            ? 2
+            : act.t < 0.62
+              ? 3
+              : act.t < 0.82
+                ? 4
+                : 5
+          : act.t < 0.12
+            ? 2
+            : act.t < 0.36
+              ? 3
+              : act.t < 0.56
+                ? 4
+                : 5;
     return {
-      job: "warrior", frame: frame,
-      face: face, tilt: poseTilt(ang, face),
-      scale: act.kind === "job" ? 1.22 : act.kind === "spin" ? 1.44 : 1.32
+      job: "warrior",
+      frame: frame,
+      face: face,
+      tilt: poseTilt(ang, face),
+      scale: act.kind === "job" ? 1.22 : act.kind === "spin" ? 1.44 : 1.32,
     };
   }
   if (hero.action || hero.hitT > 0) return null;
@@ -264,7 +410,8 @@ function warriorPose() {
     return {
       job: "warrior",
       frame: hero.warriorPoseT > 0.13 ? 4 : 5,
-      face: f, tilt: poseTilt(hero.warriorAng || 0, f)
+      face: f,
+      tilt: poseTilt(hero.warriorAng || 0, f),
     };
   }
   if (basicCd > 0 && basicCd <= 0.2) {
@@ -276,7 +423,8 @@ function warriorPose() {
     return {
       job: "warrior",
       frame: basicCd > 0.12 ? 2 : 3,
-      face: face, tilt: poseTilt(ang, face)
+      face: face,
+      tilt: poseTilt(ang, face),
     };
   }
   return null;
@@ -290,39 +438,98 @@ function warriorPose() {
 // 순서로 빛을 모았다가 사라진다.
 function magePose() {
   if (!hero || currentJob !== "mage" || state !== "playing") return null;
-  if (hero.action && (hero.action.kind === "job" || hero.action.kind === "star" ||
-                      hero.action.kind === "lime" ||
-                      hero.action.kind === "spin" || hero.action.kind === "ult") &&
-      hero.hitT <= 0) {
+  if (
+    hero.action &&
+    (hero.action.kind === "job" ||
+      hero.action.kind === "star" ||
+      hero.action.kind === "lime" ||
+      hero.action.kind === "spin" ||
+      hero.action.kind === "ult") &&
+    hero.hitT <= 0
+  ) {
     var act = hero.action;
-    var ang = act.kind === "ult" ? -Math.PI / 2 + hero.face * 0.38
-      : (!act.fired && act.target && !act.target.dead && act.target.dying <= 0)
-      ? Math.atan2(monCenterY(act.target) - heroCenterY(), act.target.x - hero.x)
-      : (act.ang || 0);
-    var face = act.kind === "ult" || act.kind === "spin" || act.kind === "lime"
-      ? (act.face || hero.face)
-      : (Math.cos(ang) >= 0 ? 1 : -1);
-    var frame = act.kind === "job"
-      ? (act.t < 0.12 ? 2 : act.t < 0.22 ? 3 : !act.fired ? 4 : 5)
-      : act.kind === "star"
-      ? (act.t < 0.14 ? 2 : act.t < 0.26 ? 3 : !act.fired ? 4 : 5)
-      : act.kind === "lime"
-      ? (act.t < 0.1 ? 2 : act.t < 0.18 ? 3 : !act.fired ? 4 : 5)
-      : act.kind === "spin"
-      ? (act.t < 0.2 ? 2 : act.t < 0.42 ? 3 : !act.fired ? 4 : 5)
-      : (act.t < 0.14 ? 2 : act.t < 0.28 ? 3 : !act.fired ? 4 : 5);
+    var ang =
+      act.kind === "ult"
+        ? -Math.PI / 2 + hero.face * 0.38
+        : !act.fired && act.target && !act.target.dead && act.target.dying <= 0
+          ? Math.atan2(
+              monCenterY(act.target) - heroCenterY(),
+              act.target.x - hero.x,
+            )
+          : act.ang || 0;
+    var face =
+      act.kind === "ult" || act.kind === "spin" || act.kind === "lime"
+        ? act.face || hero.face
+        : Math.cos(ang) >= 0
+          ? 1
+          : -1;
+    var frame =
+      act.kind === "job"
+        ? act.t < 0.12
+          ? 2
+          : act.t < 0.22
+            ? 3
+            : !act.fired
+              ? 4
+              : 5
+        : act.kind === "star"
+          ? act.t < 0.14
+            ? 2
+            : act.t < 0.26
+              ? 3
+              : !act.fired
+                ? 4
+                : 5
+          : act.kind === "lime"
+            ? act.t < 0.1
+              ? 2
+              : act.t < 0.18
+                ? 3
+                : !act.fired
+                  ? 4
+                  : 5
+            : act.kind === "spin"
+              ? act.t < 0.2
+                ? 2
+                : act.t < 0.42
+                  ? 3
+                  : !act.fired
+                    ? 4
+                    : 5
+              : act.t < 0.14
+                ? 2
+                : act.t < 0.28
+                  ? 3
+                  : !act.fired
+                    ? 4
+                    : 5;
     return {
-      job: "mage", frame: frame,
-      face: face, tilt: poseTilt(ang, face),
-      scale: act.kind === "job" ? 1.12 : act.kind === "star" ? 1.18
-           : act.kind === "lime" ? 1.14
-           : act.kind === "spin" ? 1.25 : 1.32
+      job: "mage",
+      frame: frame,
+      face: face,
+      tilt: poseTilt(ang, face),
+      scale:
+        act.kind === "job"
+          ? 1.12
+          : act.kind === "star"
+            ? 1.18
+            : act.kind === "lime"
+              ? 1.14
+              : act.kind === "spin"
+                ? 1.25
+                : 1.32,
     };
   }
   if (hero.action || hero.hitT > 0) return null;
   if (hero.magePoseT > 0) {
     var f = hero.mageFace || hero.face;
-    return { job: "mage", frame: 5, face: f, tilt: poseTilt(hero.mageAng || 0, f), scale: 1.05 };
+    return {
+      job: "mage",
+      frame: 5,
+      face: f,
+      tilt: poseTilt(hero.mageAng || 0, f),
+      scale: 1.05,
+    };
   }
   if (basicCd > 0 && basicCd <= 0.36) {
     if (!nearestMonster(jobBalance().basic.range * SF)) return null;
@@ -333,7 +540,8 @@ function magePose() {
     return {
       job: "mage",
       frame: basicCd > 0.24 ? 2 : basicCd > 0.12 ? 3 : 4,
-      face: face2, tilt: poseTilt(ang2, face2)
+      face: face2,
+      tilt: poseTilt(ang2, face2),
     };
   }
   return null;
@@ -346,36 +554,89 @@ function magePose() {
 // 같은 순서로 던진다(필살기는 하늘을 향해 기울인다).
 function bomberPose() {
   if (!hero || currentJob !== "bomber" || state !== "playing") return null;
-  if (hero.action && (hero.action.kind === "job" || hero.action.kind === "star" ||
-                      hero.action.kind === "lime" ||
-                      hero.action.kind === "spin" || hero.action.kind === "ult") &&
-      hero.hitT <= 0) {
+  if (
+    hero.action &&
+    (hero.action.kind === "job" ||
+      hero.action.kind === "star" ||
+      hero.action.kind === "lime" ||
+      hero.action.kind === "spin" ||
+      hero.action.kind === "ult") &&
+    hero.hitT <= 0
+  ) {
     var act = hero.action;
-    var ang = act.kind === "ult" ? -Math.PI / 2 + hero.face * 0.5
-      : (!act.fired && act.target && !act.target.dead && act.target.dying <= 0)
-      ? Math.atan2(monCenterY(act.target) - heroCenterY(), act.target.x - hero.x)
-      : (act.ang || 0);
-    var face = act.kind === "ult" || act.kind === "spin" || act.kind === "lime"
-      ? (act.face || hero.face)
-      : (Math.cos(ang) >= 0 ? 1 : -1);
-    var frame = act.kind === "lime"
-      // 연막폭탄: 잡기(2) -> 팔 뒤로 젖히기(3) -> 바닥으로 던지기(4)
-      // -> 던진 뒤(5). 폭탄은 4에서 손을 떠나 바닥으로 날아간다.
-      ? (act.t < 0.1 ? 2 : !act.fired ? 3 : act.t < 0.38 ? 4 : 5)
-      : act.kind === "job"
-      ? (act.t < 0.12 ? 2 : !act.fired ? 3 : act.t < 0.38 ? 4 : 5)
-      : act.kind === "star"
-      ? (act.t < 0.14 ? 2 : !act.fired ? 3 : act.t < 0.46 ? 4 : 5)
-      : act.kind === "spin"
-      ? (act.t < 0.22 ? 2 : !act.fired ? 3 : act.t < 0.8 ? 4 : 5)
-      : (act.t < 0.14 ? 2 : !act.fired ? 3 : act.t < 0.54 ? 4 : 5);
+    var ang =
+      act.kind === "ult"
+        ? -Math.PI / 2 + hero.face * 0.5
+        : !act.fired && act.target && !act.target.dead && act.target.dying <= 0
+          ? Math.atan2(
+              monCenterY(act.target) - heroCenterY(),
+              act.target.x - hero.x,
+            )
+          : act.ang || 0;
+    var face =
+      act.kind === "ult" || act.kind === "spin" || act.kind === "lime"
+        ? act.face || hero.face
+        : Math.cos(ang) >= 0
+          ? 1
+          : -1;
+    var frame =
+      act.kind === "lime"
+        ? // 연막폭탄: 잡기(2) -> 팔 뒤로 젖히기(3) -> 바닥으로 던지기(4)
+          // -> 던진 뒤(5). 폭탄은 4에서 손을 떠나 바닥으로 날아간다.
+          act.t < 0.1
+          ? 2
+          : !act.fired
+            ? 3
+            : act.t < 0.38
+              ? 4
+              : 5
+        : act.kind === "job"
+          ? act.t < 0.12
+            ? 2
+            : !act.fired
+              ? 3
+              : act.t < 0.38
+                ? 4
+                : 5
+          : act.kind === "star"
+            ? act.t < 0.14
+              ? 2
+              : !act.fired
+                ? 3
+                : act.t < 0.46
+                  ? 4
+                  : 5
+            : act.kind === "spin"
+              ? act.t < 0.22
+                ? 2
+                : !act.fired
+                  ? 3
+                  : act.t < 0.8
+                    ? 4
+                    : 5
+              : act.t < 0.14
+                ? 2
+                : !act.fired
+                  ? 3
+                  : act.t < 0.54
+                    ? 4
+                    : 5;
     return {
-      job: "bomber", frame: frame,
-      face: face, tilt: poseTilt(ang, face),
+      job: "bomber",
+      frame: frame,
+      face: face,
+      tilt: poseTilt(ang, face),
       handScale: bomberHandScale(),
-      scale: act.kind === "job" ? 1.18 : act.kind === "star" ? 1.24
-           : act.kind === "lime" ? 1.22
-           : act.kind === "spin" ? 1.38 : 1.34
+      scale:
+        act.kind === "job"
+          ? 1.18
+          : act.kind === "star"
+            ? 1.24
+            : act.kind === "lime"
+              ? 1.22
+              : act.kind === "spin"
+                ? 1.38
+                : 1.34,
     };
   }
   if (hero.action || hero.hitT > 0) return null;
@@ -384,20 +645,26 @@ function bomberPose() {
     return {
       job: "bomber",
       frame: hero.bomberPoseT > 0.14 ? 4 : 5,
-      face: f, tilt: poseTilt(hero.bomberAng || 0, f), scale: 1.08,
-      handScale: bomberHandScale() // 던진 뒤라 빈손(0)
+      face: f,
+      tilt: poseTilt(hero.bomberAng || 0, f),
+      scale: 1.08,
+      handScale: bomberHandScale(), // 던진 뒤라 빈손(0)
     };
   }
   if (basicCd > 0 && basicCd <= 0.3) {
     var target = nearestMonster(jobBalance().basic.range * SF);
     if (!target) return null;
     var face2 = target.x >= hero.x ? 1 : -1;
-    var ang2 = Math.atan2(monCenterY(target) - heroCenterY(), target.x - hero.x);
+    var ang2 = Math.atan2(
+      monCenterY(target) - heroCenterY(),
+      target.x - hero.x,
+    );
     return {
       job: "bomber",
       frame: basicCd > 0.15 ? 2 : 3,
-      face: face2, tilt: poseTilt(ang2, face2),
-      handScale: bomberHandScale()
+      face: face2,
+      tilt: poseTilt(ang2, face2),
+      handScale: bomberHandScale(),
     };
   }
   return null;
@@ -412,14 +679,31 @@ function bomberPose() {
 // 걷기·숨쉬기에 맞춰 무기가 살짝 오르내리는 양(캔버스 px)이다.
 function carryWeaponPose() {
   if (!hero || state === "ready" || hero.action) return null;
-  var bob = reduced ? 0
-    : hero.moving ? Math.sin(hero.walkT * Math.PI * 4) * 5
-    : Math.sin(timeNow * 2.2) * 2.5;
-  if (currentJob === "warrior") return { job: "warrior", frame: "carry", bob: bob };
-  if (currentJob === "mage") return { job: "mage", frame: "carry", bob: bob, scale: 0.92 };
-  if (currentJob === "bomber") return { job: "bomber", frame: "carry", bob: bob, scale: 0.94, handScale: bomberHandScale() };
+  var bob = reduced
+    ? 0
+    : hero.moving
+      ? Math.sin(hero.walkT * Math.PI * 4) * 5
+      : Math.sin(timeNow * 2.2) * 2.5;
+  if (currentJob === "warrior")
+    return { job: "warrior", frame: "carry", bob: bob };
+  if (currentJob === "mage")
+    return { job: "mage", frame: "carry", bob: bob, scale: 0.92 };
+  if (currentJob === "bomber")
+    return {
+      job: "bomber",
+      frame: "carry",
+      bob: bob,
+      scale: 0.94,
+      handScale: bomberHandScale(),
+    };
   // 궁수: 시위를 당기지 않은 빛 활을 손 옆 아래로 내려 잡는다
-  return { job: "archer", frame: "carry", gripDx: -16, gripDy: 34 + bob, scale: 0.94 };
+  return {
+    job: "archer",
+    frame: "carry",
+    gripDx: -16,
+    gripDy: 34 + bob,
+    scale: 0.94,
+  };
 }
 // 코드로 그린 보랏빛 별: 시트에 무기가 없으므로 손끝에 빛나는 별을
 // 붙인다. 캐릭터 앞 레이어에 그려 들고 있는 모습이 보이고, 좌표는
@@ -428,7 +712,7 @@ function carryWeaponPose() {
 function drawMageStar(pose) {
   var anchor = MAGE_STAR[pose.frame];
   if (!anchor) return;
-  var k = 100 * SF / 276; // 캔버스 px -> 화면 px
+  var k = (100 * SF) / 276; // 캔버스 px -> 화면 px
   var x = (anchor.hx + (POSE_CHAR_DX[currentChar] || 0) - 160) * k;
   var y = -(276 - anchor.hy - (pose.bob || 0)) * k;
   var pulse = reduced ? 1 : 1 + Math.sin(timeNow * 9) * 0.07;
@@ -456,17 +740,22 @@ function drawMageStar(pose) {
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 2 * SF;
   drawStarShape(x, y, r, rot);
-  ctx.fill(); ctx.stroke();
+  ctx.fill();
+  ctx.stroke();
   ctx.shadowBlur = 0;
   ctx.fillStyle = "#f4efff";
   drawStarShape(x, y, r * 0.52, rot);
   ctx.fill();
   // 별 둘레를 도는 작은 반짝이
   for (var i = 0; i < 3; i++) {
-    var a = (reduced ? 0.7 : timeNow * 4.2) + i * (Math.PI * 2 / 3);
+    var a = (reduced ? 0.7 : timeNow * 4.2) + i * ((Math.PI * 2) / 3);
     ctx.fillStyle = i % 2 ? "#ffffff" : "#c9a7ff";
-    drawStarShape(x + Math.cos(a) * r * 1.42, y + Math.sin(a) * r * 1.42,
-                  4.2 * SF, reduced ? 0 : -timeNow * 5 + i);
+    drawStarShape(
+      x + Math.cos(a) * r * 1.42,
+      y + Math.sin(a) * r * 1.42,
+      4.2 * SF,
+      reduced ? 0 : -timeNow * 5 + i,
+    );
     ctx.fill();
   }
   ctx.restore();
@@ -480,11 +769,11 @@ function drawBomberSlipper(pose) {
   if (!hand) return;
   var handScale = pose.handScale != null ? pose.handScale : bomberHandScale();
   if (handScale <= 0) return; // 던진 뒤 빈손: 폭탄은 투사체로 날아가는 중
-  var k = 100 * SF / 276; // 캔버스 px -> 화면 px
+  var k = (100 * SF) / 276; // 캔버스 px -> 화면 px
   var hx = (hand.hx + (POSE_CHAR_DX[currentChar] || 0) - 160) * k;
   var hy = -(276 - hand.hy - (pose.bob || 0)) * k;
   var h = 46 * SF * (pose.scale || 1) * (hand.scale || 1) * handScale;
-  var w = h * 391 / 512;
+  var w = (h * 391) / 512;
   // 신발이 손에 얹히고 폭탄은 그 위에 앉게 중심을 손보다 앞·위로
   // 둔다. 얼굴에 붙으면 캐릭터가 가려져서 앞쪽으로 충분히 민다.
   var cx = hx + (hand.flip ? 17 : -17) * SF;
@@ -492,16 +781,23 @@ function drawBomberSlipper(pose) {
   var pulse = reduced ? 0.92 : 0.86 + Math.sin(timeNow * 16) * 0.14;
   ctx.save();
   var glow = ctx.createRadialGradient(cx, cy, 4 * SF, cx, cy, h * 0.62);
-  glow.addColorStop(0, "rgba(255,157,60," + (0.4 * pulse) + ")");
-  glow.addColorStop(0.55, "rgba(255,157,60," + (0.18 * pulse) + ")");
+  glow.addColorStop(0, "rgba(255,157,60," + 0.4 * pulse + ")");
+  glow.addColorStop(0.55, "rgba(255,157,60," + 0.18 * pulse + ")");
   glow.addColorStop(1, "rgba(255,157,60,0)");
   ctx.fillStyle = glow;
   ctx.beginPath();
   ctx.arc(cx, cy, h * 0.62, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-  drawBombOnSlipper(cx, cy, h, hand.rot * 0.35, !hand.flip,
-                    "rgba(255,157,60,.98)", currentSlipper);
+  drawBombOnSlipper(
+    cx,
+    cy,
+    h,
+    hand.rot * 0.35,
+    !hand.flip,
+    "rgba(255,157,60,.98)",
+    currentSlipper,
+  );
   // 손에 다시 나타나는 팝 순간에만 작은 반짝이가 둘레에 튄다
   if (hero && hero.bomberPopT > 0 && !reduced) {
     var popT = 1 - hero.bomberPopT / BOMBER_POP_DUR;
@@ -511,8 +807,12 @@ function drawBomberSlipper(pose) {
       var pr = w * (0.34 + popT * 0.3);
       ctx.globalAlpha = 0.9 * (1 - popT);
       ctx.fillStyle = pi % 2 ? "#ffffff" : "#ff9d3c";
-      drawStarShape(cx + Math.cos(pa) * pr, cy + Math.sin(pa) * pr * 0.72,
-                    (5.5 - popT * 2.5) * SF, timeNow * 7 + pi);
+      drawStarShape(
+        cx + Math.cos(pa) * pr,
+        cy + Math.sin(pa) * pr * 0.72,
+        (5.5 - popT * 2.5) * SF,
+        timeNow * 7 + pi,
+      );
       ctx.fill();
     }
     ctx.restore();
@@ -526,7 +826,7 @@ function drawBomberSlipper(pose) {
 // 포즈 캔버스(320x276) 기준을 화면 크기로 바꿔 쓴다. 호출 쪽에서
 // 이미 발밑 원점+좌우 반전+목표 방향 기울기 변환을 걸어 둔다.
 function drawLightBow(pose) {
-  var k = 100 * SF / 276; // 캔버스 px -> 화면 px
+  var k = (100 * SF) / 276; // 캔버스 px -> 화면 px
   // 평소 들고 있을 때는 gripDx/gripDy만큼 손 옆 아래로 내려 잡는다
   var gripX = (ARCHER_BOW_GRIP_X[currentChar] || 204) + (pose.gripDx || 0);
   var cy = (ARCHER_BOW_CY[currentChar] || 144) + (pose.gripDy || 0);
@@ -560,16 +860,24 @@ function drawLightBow(pose) {
   ctx.globalAlpha = 0.42 * pulse;
   ctx.strokeStyle = "#2ee6a8";
   ctx.lineWidth = 8.5 * SF;
-  bowPath(); ctx.stroke();
+  bowPath();
+  ctx.stroke();
   ctx.globalAlpha = pulse;
   ctx.lineWidth = 3.8 * SF;
-  bowPath(); ctx.stroke();
+  bowPath();
+  ctx.stroke();
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 1.6 * SF;
-  bowPath(); ctx.stroke();
+  bowPath();
+  ctx.stroke();
   // 손잡이·활 끝 반짝이
   ctx.fillStyle = "#a7f3d0";
-  drawStarShape(tipX + 24 * k * bs, midY, 6.5 * SF * bs, reduced ? 0 : timeNow * 6);
+  drawStarShape(
+    tipX + 24 * k * bs,
+    midY,
+    6.5 * SF * bs,
+    reduced ? 0 : timeNow * 6,
+  );
   ctx.fill();
   ctx.fillStyle = "#ffffff";
   drawStarShape(tipX, topY, 5 * SF, reduced ? 0 : -timeNow * 5);
@@ -589,7 +897,7 @@ function drawLightBow(pose) {
 function drawWarriorSlipper(pose) {
   var hand = WARRIOR_HAND[pose.frame];
   if (!hand) return;
-  var k = 100 * SF / 276; // 캔버스 px -> 화면 px
+  var k = (100 * SF) / 276; // 캔버스 px -> 화면 px
   var hx = (hand.hx - 160) * k;
   var hy = -(292 - hand.hy - (pose.bob || 0)) * k;
   // 길이 292*k ≈ 106*SF로 캐릭터 키(100*SF)보다 길다.
@@ -599,7 +907,7 @@ function drawWarriorSlipper(pose) {
   // 겹쳐도 화면을 다 가리지 않게 전체 배율에 상한을 둔다.
   var grow = 1 + (warriorSizeMul() - 1) * 0.5;
   var w = 292 * k * Math.min(1.62, (pose.scale || 1) * grow),
-      h = w * 236 / 432;
+    h = (w * 236) / 432;
   // 뒤꿈치가 손에 오도록 중심을 발가락 쪽으로 밀어 둔다. 예전보다
   // 더 밀어서 큰 슬리퍼가 얼굴·몸을 덮어 캐릭터가 사라져 보이지
   // 않게 한다(내려찍기 프레임 4만 땅에 닿는 위치를 유지).
@@ -610,8 +918,8 @@ function drawWarriorSlipper(pose) {
   ctx.save();
   // 금빛 글로우 덩어리
   var glow = ctx.createRadialGradient(cx, cy, 4 * SF, cx, cy, w * 0.72);
-  glow.addColorStop(0, "rgba(255,210,62," + (0.38 * pulse) + ")");
-  glow.addColorStop(0.55, "rgba(255,210,62," + (0.16 * pulse) + ")");
+  glow.addColorStop(0, "rgba(255,210,62," + 0.38 * pulse + ")");
+  glow.addColorStop(0.55, "rgba(255,210,62," + 0.16 * pulse + ")");
   glow.addColorStop(1, "rgba(255,210,62,0)");
   ctx.fillStyle = glow;
   ctx.beginPath();
@@ -620,8 +928,16 @@ function drawWarriorSlipper(pose) {
   ctx.restore();
   ctx.save();
   ctx.globalAlpha = 1; // 앞 레이어라 들고 있는 모습이 또렷하게
-  drawSlipperDesign(cx, cy, w, hand.rot, currentSlipper,
-                    "rgba(255,210,62,.98)", 1, true);
+  drawSlipperDesign(
+    cx,
+    cy,
+    w,
+    hand.rot,
+    currentSlipper,
+    "rgba(255,210,62,.98)",
+    1,
+    true,
+  );
   ctx.restore();
   // 뒤꿈치 위 작은 왕관 (왕슬리퍼 표시)
   ctx.save();
@@ -631,7 +947,9 @@ function drawWarriorSlipper(pose) {
   ctx.strokeStyle = "#1b1b18";
   ctx.lineWidth = 2 * SF;
   ctx.beginPath();
-  var kx = -w * 0.38, ky = -h * 0.3, kw = Math.max(13 * SF, w * 0.075);
+  var kx = -w * 0.38,
+    ky = -h * 0.3,
+    kw = Math.max(13 * SF, w * 0.075);
   ctx.moveTo(kx - kw, ky + kw * 0.55);
   ctx.lineTo(kx - kw * 0.85, ky - kw * 0.5);
   ctx.lineTo(kx - kw * 0.3, ky + kw * 0.05);
@@ -640,7 +958,8 @@ function drawWarriorSlipper(pose) {
   ctx.lineTo(kx + kw * 0.85, ky - kw * 0.5);
   ctx.lineTo(kx + kw, ky + kw * 0.55);
   ctx.closePath();
-  ctx.fill(); ctx.stroke();
+  ctx.fill();
+  ctx.stroke();
   // 발가락 끝 반짝이
   ctx.fillStyle = "#ffffff";
   drawStarShape(w * 0.48, -h * 0.2, 6.5 * SF, reduced ? 0 : timeNow * 6);
@@ -653,30 +972,55 @@ function drawWarriorSlipper(pose) {
 // 회전 베기 궤적: 캐릭터 회전과 같은 angle을 써서 금빛 호가
 // 왕슬리퍼 뒤쪽으로 남는다. (동그라미 잔영은 없이 호 잔영만)
 function drawWarriorWhirlTrail(pose) {
-  var cx = hero.x, cy = heroCenterY() + 4 * SF;
-  var alpha = (reduced ? 0.55 : 0.35 + Math.sin(pose.progress * Math.PI) * 0.65);
+  var cx = hero.x,
+    cy = heroCenterY() + 4 * SF;
+  var alpha = reduced ? 0.55 : 0.35 + Math.sin(pose.progress * Math.PI) * 0.65;
   ctx.save();
   ctx.lineCap = "round";
   ctx.globalAlpha = alpha * 0.5;
   ctx.strokeStyle = "rgba(255,210,62,.95)";
   ctx.lineWidth = 11 * SF;
   ctx.beginPath();
-  ctx.ellipse(cx, cy, 144 * SF, 104 * SF, 0,
-              pose.angle - pose.dir * 2.05, pose.angle, pose.dir < 0);
+  ctx.ellipse(
+    cx,
+    cy,
+    144 * SF,
+    104 * SF,
+    0,
+    pose.angle - pose.dir * 2.05,
+    pose.angle,
+    pose.dir < 0,
+  );
   ctx.stroke();
   ctx.globalAlpha = alpha * 0.95;
   ctx.strokeStyle = "rgba(255,248,214,.95)";
   ctx.lineWidth = 4 * SF;
   ctx.beginPath();
-  ctx.ellipse(cx, cy, 132 * SF, 94 * SF, 0,
-              pose.angle - pose.dir * 1.45, pose.angle, pose.dir < 0);
+  ctx.ellipse(
+    cx,
+    cy,
+    132 * SF,
+    94 * SF,
+    0,
+    pose.angle - pose.dir * 1.45,
+    pose.angle,
+    pose.dir < 0,
+  );
   ctx.stroke();
   ctx.globalAlpha = alpha * 0.65;
   ctx.strokeStyle = "rgba(255,210,62,.9)";
   ctx.lineWidth = 3 * SF;
   ctx.beginPath();
-  ctx.ellipse(cx, cy, 108 * SF, 76 * SF, 0,
-              pose.angle - pose.dir * 1.8, pose.angle, pose.dir < 0);
+  ctx.ellipse(
+    cx,
+    cy,
+    108 * SF,
+    76 * SF,
+    0,
+    pose.angle - pose.dir * 1.8,
+    pose.angle,
+    pose.dir < 0,
+  );
   ctx.stroke();
   ctx.restore();
 }
@@ -688,9 +1032,13 @@ function drawWarriorWhirlSlipper(pose) {
   var cx = hero.x + pose.side * 80 * SF;
   var cy = heroCenterY() + pose.depth * 62 * SF + 2 * SF;
   var grow = 0.94 + Math.sin(pose.progress * Math.PI) * 0.06;
-  var w = 158 * SF * (0.74 + Math.abs(pose.side) * 0.26) *
-          (1 + pose.depth * 0.08) * grow;
-  var h = w * 236 / 432;
+  var w =
+    158 *
+    SF *
+    (0.74 + Math.abs(pose.side) * 0.26) *
+    (1 + pose.depth * 0.08) *
+    grow;
+  var h = (w * 236) / 432;
   var rot = pose.depth * 0.62 * toeFace;
   ctx.save();
   var glow = ctx.createRadialGradient(cx, cy, 4 * SF, cx, cy, w * 0.72);
@@ -702,8 +1050,16 @@ function drawWarriorWhirlSlipper(pose) {
   ctx.arc(cx, cy, w * 0.72, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-  drawSlipperDesign(cx, cy, w, rot, pose.design,
-                    "rgba(255,210,62,.98)", 1, toeFace > 0);
+  drawSlipperDesign(
+    cx,
+    cy,
+    w,
+    rot,
+    pose.design,
+    "rgba(255,210,62,.98)",
+    1,
+    toeFace > 0,
+  );
   // 뒤꿈치 위 왕관 + 발가락 끝 반짝이
   ctx.save();
   ctx.translate(cx, cy);
@@ -711,7 +1067,8 @@ function drawWarriorWhirlSlipper(pose) {
   ctx.fillStyle = "#ffd23e";
   ctx.strokeStyle = "#1b1b18";
   ctx.lineWidth = 2 * SF;
-  var kx = -toeFace * w * 0.38, ky = -h * 0.3;
+  var kx = -toeFace * w * 0.38,
+    ky = -h * 0.3;
   var kw = Math.max(13 * SF, w * 0.075);
   ctx.beginPath();
   ctx.moveTo(kx - kw, ky + kw * 0.55);
@@ -722,10 +1079,15 @@ function drawWarriorWhirlSlipper(pose) {
   ctx.lineTo(kx + kw * 0.85, ky - kw * 0.5);
   ctx.lineTo(kx + kw, ky + kw * 0.55);
   ctx.closePath();
-  ctx.fill(); ctx.stroke();
+  ctx.fill();
+  ctx.stroke();
   ctx.fillStyle = "#ffffff";
-  drawStarShape(toeFace * w * 0.48, -h * 0.2, 7 * SF,
-                reduced ? 0 : timeNow * 7);
+  drawStarShape(
+    toeFace * w * 0.48,
+    -h * 0.2,
+    7 * SF,
+    reduced ? 0 : timeNow * 7,
+  );
   ctx.fill();
   ctx.restore();
 }
@@ -734,11 +1096,15 @@ function heroFrameName() {
   if (hero.action) {
     var act = hero.action;
     var frames = HERO_FRAMES[skillDef(act.kind).frames];
-    var idx = Math.min(frames.length - 1, Math.floor((act.t / skillDef(act.kind).dur) * frames.length));
+    var idx = Math.min(
+      frames.length - 1,
+      Math.floor((act.t / skillDef(act.kind).dur) * frames.length),
+    );
     return frames[idx];
   }
   if (hero.moving) return HERO_FRAMES.walk[Math.floor(hero.walkT / 0.125) % 4];
-  if (state === "ready") return HERO_FRAMES.wave[Math.floor(timeNow / 0.38) % 2];
+  if (state === "ready")
+    return HERO_FRAMES.wave[Math.floor(timeNow / 0.38) % 2];
   return HERO_FRAMES.idle[Math.floor(hero.idleT / 0.44) % 2];
 }
 // Ult transformation aura, drawn behind the unchanged sprite while
@@ -759,11 +1125,14 @@ function heroFrameName() {
 function drawWings(pose) {
   if (ultWingT >= wingDur) return;
   var flapDown = !reduced && Math.floor(ultWingT * 7) % 2 === 1;
-  var img = imgCache["assets/wings/wing-" + (flapDown ? "down" : "up") + ".webp"];
+  var img =
+    imgCache["assets/wings/wing-" + (flapDown ? "down" : "up") + ".webp"];
   if (!img || !img.complete || img.naturalWidth === 0) return;
-  var w = 176 * SF, h = w * 380 / 580;
+  var w = 176 * SF,
+    h = (w * 380) / 580;
   // envelope: snap open with a slight overshoot, hold, fold + fade out
-  var openT = reduced ? 0.3 : 0.2, foldT = 0.35;
+  var openT = reduced ? 0.3 : 0.2,
+    foldT = 0.35;
   var pop, alpha;
   if (ultWingT < openT) {
     var ot = ultWingT / openT;
@@ -788,7 +1157,14 @@ function drawWings(pose) {
   if (pose && pose.whirl) ctx.rotate(pose.tilt);
   ctx.scale((pose && pose.whirl ? pose.scaleX : hero.face) * pop, pop);
   // job-coloured halo behind the wings
-  var halo = ctx.createRadialGradient(0, -h * 0.32, 4 * SF, 0, -h * 0.32, w * 0.56);
+  var halo = ctx.createRadialGradient(
+    0,
+    -h * 0.32,
+    4 * SF,
+    0,
+    -h * 0.32,
+    w * 0.56,
+  );
   halo.addColorStop(0, glow);
   halo.addColorStop(1, "rgba(0,0,0,0)");
   ctx.globalAlpha = alpha * 0.4;
@@ -799,13 +1175,15 @@ function drawWings(pose) {
   ctx.globalAlpha = alpha;
   ctx.shadowColor = glow;
   ctx.shadowBlur = 22 * SF;
-  ctx.drawImage(img, -w / 2, -h * 226 / 380, w, h);
+  ctx.drawImage(img, -w / 2, (-h * 226) / 380, w, h);
   ctx.restore();
 }
 function drawAura(pose) {
   if (ultWingT >= wingDur) return;
   var P = pal();
-  var cx = hero.x, baseY = hero.y, cy = hero.y - 48 * SF;
+  var cx = hero.x,
+    baseY = hero.y,
+    cy = hero.y - 48 * SF;
   var pulse = reduced ? 0 : Math.sin(timeNow * 3.2) * 0.06;
   var burst = transformT < 0.9 ? 1 - transformT / 0.9 : 0;
   ctx.save();
@@ -843,8 +1221,18 @@ function drawAura(pose) {
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(cx + xoff - lw, baseY - 2);
-    ctx.quadraticCurveTo(cx + xoff - lw * 0.55, baseY - lh * 0.55, cx + xoff + sway, baseY - lh);
-    ctx.quadraticCurveTo(cx + xoff + lw * 0.55, baseY - lh * 0.55, cx + xoff + lw, baseY - 2);
+    ctx.quadraticCurveTo(
+      cx + xoff - lw * 0.55,
+      baseY - lh * 0.55,
+      cx + xoff + sway,
+      baseY - lh,
+    );
+    ctx.quadraticCurveTo(
+      cx + xoff + lw * 0.55,
+      baseY - lh * 0.55,
+      cx + xoff + lw,
+      baseY - 2,
+    );
     ctx.closePath();
     ctx.fill();
   }
@@ -855,7 +1243,15 @@ function drawAura(pose) {
   ctx.setLineDash([7, 9]);
   ctx.lineDashOffset = reduced ? 0 : -timeNow * 20;
   ctx.beginPath();
-  ctx.ellipse(cx, cy, 47 * SF * (1 + pulse), 57 * SF * (1 + pulse), 0, 0, Math.PI * 2);
+  ctx.ellipse(
+    cx,
+    cy,
+    47 * SF * (1 + pulse),
+    57 * SF * (1 + pulse),
+    0,
+    0,
+    Math.PI * 2,
+  );
   ctx.stroke();
   ctx.setLineDash([]);
   ctx.restore();
@@ -866,16 +1262,24 @@ function drawAuraFront() {
   var cy = hero.y - 48 * SF;
   ctx.save();
   for (var i = 0; i < 3; i++) {
-    var a = (reduced ? 0.6 : timeNow * 1.7) + i * (Math.PI * 2 / 3);
+    var a = (reduced ? 0.6 : timeNow * 1.7) + i * ((Math.PI * 2) / 3);
     ctx.globalAlpha = reduced ? 0.5 : 0.72;
     ctx.fillStyle = i % 2 ? P.light : P.star;
     if (currentChar === "blonde") {
       // pink/gold hearts orbit her instead of stars
-      drawHeartShape(hero.x + Math.cos(a) * 49 * SF, cy + Math.sin(a) * 55 * SF,
-                     7.5 * SF, reduced ? 0 : Math.sin(timeNow * 2.6 + i) * 0.25);
+      drawHeartShape(
+        hero.x + Math.cos(a) * 49 * SF,
+        cy + Math.sin(a) * 55 * SF,
+        7.5 * SF,
+        reduced ? 0 : Math.sin(timeNow * 2.6 + i) * 0.25,
+      );
     } else {
-      drawStarShape(hero.x + Math.cos(a) * 49 * SF, cy + Math.sin(a) * 55 * SF,
-                    6.5 * SF, reduced ? 0 : timeNow * 3 + i);
+      drawStarShape(
+        hero.x + Math.cos(a) * 49 * SF,
+        cy + Math.sin(a) * 55 * SF,
+        6.5 * SF,
+        reduced ? 0 : timeNow * 3 + i,
+      );
       ctx.fill();
     }
   }
@@ -890,8 +1294,10 @@ function defenseFade(def) {
   // 반투명하게 보여 아예 안 보이는 것처럼 느껴진다. 지속시간에
   // 비례해 짧게 켜고 끄고, 중간 구간은 완전히 불투명하게 둔다.
   var fadeIn = Math.min(1, def.t / Math.min(0.12, def.dur * 0.12));
-  var fadeOut = Math.min(1, Math.max(0, def.dur - def.t) /
-                              Math.min(0.2, def.dur * 0.25));
+  var fadeOut = Math.min(
+    1,
+    Math.max(0, def.dur - def.t) / Math.min(0.2, def.dur * 0.25),
+  );
   return Math.max(0, Math.min(fadeIn, fadeOut));
 }
 function drawDefenseCrown(cx, cy, kw) {
@@ -910,7 +1316,8 @@ function drawDefenseCrown(cx, cy, kw) {
   ctx.lineTo(kw * 0.85, -kw * 0.5);
   ctx.lineTo(kw, kw * 0.55);
   ctx.closePath();
-  ctx.fill(); ctx.stroke();
+  ctx.fill();
+  ctx.stroke();
   ctx.fillStyle = "#ff4d6d";
   ctx.beginPath();
   ctx.arc(0, kw * 0.3, kw * 0.17, 0, Math.PI * 2);
@@ -926,7 +1333,8 @@ function drawDefenseGround() {
   ctx.globalAlpha = alpha;
   if (def.job === "bomber") {
     ctx.restore();
-    if (!def.burst) drawSmokeBombLanding(def); // 떨어질 자리 링 + 그림자
+    if (!def.burst)
+      drawSmokeBombLanding(def); // 떨어질 자리 링 + 그림자
     else drawSmokeCloud(false); // 캐릭터 뒤쪽 연막 뭉게구름
     return;
   }
@@ -934,22 +1342,45 @@ function drawDefenseGround() {
     var isArcher = true;
     ctx.fillStyle = isArcher ? "rgba(46,230,168,.10)" : "rgba(255,157,60,.12)";
     ctx.beginPath();
-    ctx.ellipse(hero.x, hero.y - 4, def.radius, def.radius * 0.72, 0, 0, Math.PI * 2);
+    ctx.ellipse(
+      hero.x,
+      hero.y - 4,
+      def.radius,
+      def.radius * 0.72,
+      0,
+      0,
+      Math.PI * 2,
+    );
     ctx.fill();
     ctx.strokeStyle = isArcher ? "rgba(46,230,168,.9)" : "rgba(255,157,60,.95)";
     ctx.lineWidth = 3.2 * SF;
     ctx.setLineDash([11 * SF, 8 * SF]);
     ctx.lineDashOffset = reduced ? 0 : -timeNow * (isArcher ? 46 : 24);
     ctx.beginPath();
-    ctx.ellipse(hero.x, hero.y - 4, def.radius, def.radius * 0.72, 0, 0, Math.PI * 2);
+    ctx.ellipse(
+      hero.x,
+      hero.y - 4,
+      def.radius,
+      def.radius * 0.72,
+      0,
+      0,
+      Math.PI * 2,
+    );
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.globalAlpha = alpha * 0.55;
     ctx.strokeStyle = isArcher ? "#a7f3d0" : "#ffd23e";
     ctx.lineWidth = 1.8 * SF;
     ctx.beginPath();
-    ctx.ellipse(hero.x, hero.y - 4, def.radius * 0.78,
-                def.radius * 0.78 * 0.72, 0, 0, Math.PI * 2);
+    ctx.ellipse(
+      hero.x,
+      hero.y - 4,
+      def.radius * 0.78,
+      def.radius * 0.78 * 0.72,
+      0,
+      0,
+      Math.PI * 2,
+    );
     ctx.stroke();
   } else if (def.job === "mage") {
     ctx.strokeStyle = pal().lightRing;
@@ -963,8 +1394,15 @@ function drawDefenseGround() {
   } else if (def.job === "warrior") {
     ctx.fillStyle = "rgba(255,210,62,.16)";
     ctx.beginPath();
-    ctx.ellipse(hero.x + def.dx * 44 * SF, hero.y - 3 + def.dy * 22 * SF,
-                62 * SF, 24 * SF, Math.atan2(def.dy, def.dx), 0, Math.PI * 2);
+    ctx.ellipse(
+      hero.x + def.dx * 44 * SF,
+      hero.y - 3 + def.dy * 22 * SF,
+      62 * SF,
+      24 * SF,
+      Math.atan2(def.dy, def.dx),
+      0,
+      Math.PI * 2,
+    );
     ctx.fill();
   }
   ctx.restore();
@@ -974,9 +1412,9 @@ function drawArcherOrbit(frontPass) {
   var alpha = defenseFade(def);
   if (alpha <= 0) return;
   for (var i = 0; i < 3; i++) {
-    var a = def.angle + i * (Math.PI * 2 / 3);
+    var a = def.angle + i * ((Math.PI * 2) / 3);
     var depth = Math.sin(a);
-    if ((depth >= 0) !== !!frontPass) continue;
+    if (depth >= 0 !== !!frontPass) continue;
     var x = hero.x + Math.cos(a) * def.radius;
     var y = heroCenterY() + depth * def.radius * 0.72;
     var w = 58 * SF * (0.82 + (depth + 1) * 0.14);
@@ -993,14 +1431,26 @@ function drawArcherOrbit(frontPass) {
     ctx.restore();
     ctx.save();
     ctx.globalAlpha = alpha * (depth >= 0 ? 1 : 0.78);
-    drawSlipperDesign(x, y, w, a + Math.PI / 2, def.design,
-                      "rgba(46,230,168,.98)", 1, Math.cos(a) >= 0);
+    drawSlipperDesign(
+      x,
+      y,
+      w,
+      a + Math.PI / 2,
+      def.design,
+      "rgba(46,230,168,.98)",
+      1,
+      Math.cos(a) >= 0,
+    );
     ctx.restore();
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.fillStyle = "#ffffff";
-    drawStarShape(x + w * 0.34, y - w * 0.3, 6 * SF,
-                  reduced ? 0 : timeNow * 7 + i);
+    drawStarShape(
+      x + w * 0.34,
+      y - w * 0.3,
+      6 * SF,
+      reduced ? 0 : timeNow * 7 + i,
+    );
     ctx.fill();
     ctx.restore();
   }
@@ -1047,7 +1497,8 @@ function drawWarriorShield() {
   ctx.quadraticCurveTo(-22 * SF, 35 * SF, -30 * SF, 0);
   ctx.quadraticCurveTo(-22 * SF, -35 * SF, 13 * SF, -47 * SF);
   ctx.closePath();
-  ctx.fill(); ctx.stroke();
+  ctx.fill();
+  ctx.stroke();
   ctx.strokeStyle = "rgba(255,255,255,.9)";
   ctx.lineWidth = 2 * SF;
   ctx.beginPath();
@@ -1058,18 +1509,29 @@ function drawWarriorShield() {
   ctx.restore();
   ctx.save();
   ctx.globalAlpha = alpha;
-  drawSlipperDesign(cx, cy, w, slipperRot, def.design,
-                    "rgba(255,210,62,.98)", 1, slipperFlip);
+  drawSlipperDesign(
+    cx,
+    cy,
+    w,
+    slipperRot,
+    def.design,
+    "rgba(255,210,62,.98)",
+    1,
+    slipperFlip,
+  );
   ctx.restore();
   ctx.save();
   ctx.globalAlpha = alpha;
   // 왕관(왕슬리퍼 표시)은 세운 슬리퍼 위쪽 끝에 얹어 붙인다.
   // 떨어져 떠 있으면 캐릭터 앞에 왕관만 있는 것처럼 보인다.
-  drawDefenseCrown(cx, cy - w * 0.42,
-                   Math.max(13 * SF, w * 0.1));
+  drawDefenseCrown(cx, cy - w * 0.42, Math.max(13 * SF, w * 0.1));
   ctx.fillStyle = "#ffffff";
-  drawStarShape(cx + side * 38 * SF, cy - w * 0.28,
-                8 * SF, reduced ? 0 : timeNow * 8);
+  drawStarShape(
+    cx + side * 38 * SF,
+    cy - w * 0.28,
+    8 * SF,
+    reduced ? 0 : timeNow * 8,
+  );
   ctx.fill();
   ctx.restore();
 }
@@ -1108,22 +1570,33 @@ function drawDefenseFront() {
     for (var i = 0; i < 4; i++) {
       var a = (reduced ? 0.7 : timeNow * 4.6) + i * (Math.PI / 2);
       ctx.fillStyle = i % 2 ? "#ffffff" : P.light;
-      drawStarShape(hero.x + Math.cos(a) * 54 * SF,
-                    heroCenterY() + Math.sin(a) * 62 * SF,
-                    7 * SF, reduced ? 0 : -timeNow * 6 + i);
+      drawStarShape(
+        hero.x + Math.cos(a) * 54 * SF,
+        heroCenterY() + Math.sin(a) * 62 * SF,
+        7 * SF,
+        reduced ? 0 : -timeNow * 6 + i,
+      );
       ctx.fill();
     }
     ctx.restore();
     ctx.save();
     ctx.globalAlpha = alpha * 0.88;
-    drawSlipperDesign(hero.x + hero.face * 42 * SF, hero.y - 24 * SF,
-                      54 * SF, hero.face * -0.22, def.design,
-                      P.lightRing, 1, hero.face > 0);
+    drawSlipperDesign(
+      hero.x + hero.face * 42 * SF,
+      hero.y - 24 * SF,
+      54 * SF,
+      hero.face * -0.22,
+      def.design,
+      P.lightRing,
+      1,
+      hero.face > 0,
+    );
     ctx.restore();
     return;
   }
   if (def.job === "bomber") {
-    if (!def.burst) drawSmokeBombThrow(def); // 바닥으로 날아가는 폭탄
+    if (!def.burst)
+      drawSmokeBombThrow(def); // 바닥으로 날아가는 폭탄
     else drawSmokeCloud(true); // 앞쪽 연기 자락만 옅게 (캐릭터는 보인다)
   }
 }
@@ -1133,21 +1606,35 @@ function drawDefenseFront() {
 // 찰나에는 찌그러졌다가(squash) 펑 터진다.
 function smokeBombPos(def) {
   var fp = Math.min(1, def.t / Math.max(0.01, def.flightDur));
-  var lx = def.x, ly = def.y - 18 * SF; // 바닥에 앉은 폭탄 중심
+  var lx = def.x,
+    ly = def.y - 18 * SF; // 바닥에 앉은 폭탄 중심
   var x = def.sx + (lx - def.sx) * (1 - Math.pow(1 - fp, 2));
-  var y = def.sy + (ly - def.sy) * Math.pow(fp, 1.55)
-        - Math.sin(fp * Math.PI) * (reduced ? 8 : 30) * SF;
-  var settle = def.t > def.flightDur
-    ? Math.min(1, (def.t - def.flightDur) /
-                  Math.max(0.01, def.throwDur - def.flightDur)) : 0;
-  if (settle > 0) { x = lx; y = ly; }
+  var y =
+    def.sy +
+    (ly - def.sy) * Math.pow(fp, 1.55) -
+    Math.sin(fp * Math.PI) * (reduced ? 8 : 30) * SF;
+  var settle =
+    def.t > def.flightDur
+      ? Math.min(
+          1,
+          (def.t - def.flightDur) /
+            Math.max(0.01, def.throwDur - def.flightDur),
+        )
+      : 0;
+  if (settle > 0) {
+    x = lx;
+    y = ly;
+  }
   return {
-    x: x, y: y, fp: fp, settle: settle,
+    x: x,
+    y: y,
+    fp: fp,
+    settle: settle,
     h: (50 + fp * 10) * SF,
-    rot: reduced ? def.dx * 0.12
-         : def.dx * (-0.3 + fp * 0.62) + Math.sin(def.t * 22) * 0.07,
-    squash: settle > 0 && !reduced
-      ? 1 - Math.sin(settle * Math.PI) * 0.24 : 1
+    rot: reduced
+      ? def.dx * 0.12
+      : def.dx * (-0.3 + fp * 0.62) + Math.sin(def.t * 22) * 0.07,
+    squash: settle > 0 && !reduced ? 1 - Math.sin(settle * Math.PI) * 0.24 : 1,
   };
 }
 // 떨어질 자리 표시: 바닥 링이 좁아지며 착지를 예고하고, 폭탄
@@ -1166,12 +1653,21 @@ function drawSmokeBombLanding(def) {
   ctx.ellipse(def.x, def.y, ringR, ringR * 0.34, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
-  var heightFrac = Math.max(0, Math.min(1,
-    (def.y - 18 * SF - bp.y) / (64 * SF)));
+  var heightFrac = Math.max(
+    0,
+    Math.min(1, (def.y - 18 * SF - bp.y) / (64 * SF)),
+  );
   ctx.fillStyle = "rgba(8,6,18," + (0.42 - heightFrac * 0.2).toFixed(3) + ")";
   ctx.beginPath();
-  ctx.ellipse(bp.x, def.y, (30 - heightFrac * 11) * SF,
-              (9 - heightFrac * 3.5) * SF, 0, 0, Math.PI * 2);
+  ctx.ellipse(
+    bp.x,
+    def.y,
+    (30 - heightFrac * 11) * SF,
+    (9 - heightFrac * 3.5) * SF,
+    0,
+    0,
+    Math.PI * 2,
+  );
   ctx.fill();
   ctx.restore();
 }
@@ -1182,8 +1678,15 @@ function drawSmokeBombThrow(def) {
   ctx.globalAlpha = alpha;
   ctx.translate(bp.x, bp.y);
   if (bp.squash !== 1) ctx.scale(2 - bp.squash, bp.squash);
-  drawBombOnSlipper(0, 0, bp.h, bp.rot, def.dx < 0,
-                    "rgba(207,200,232,.98)", def.design);
+  drawBombOnSlipper(
+    0,
+    0,
+    bp.h,
+    bp.rot,
+    def.dx < 0,
+    "rgba(207,200,232,.98)",
+    def.design,
+  );
   ctx.restore();
 }
 // 연막폭탄 연기: 터뜨린 자리에 뭉게구름이 깔린다. 뒤쪽 구름은
@@ -1197,27 +1700,41 @@ function drawSmokeCloud(frontPass) {
   var growT = Math.min(1, Math.max(0, def.t - (def.throwDur || 0)) / 0.35);
   var grow = 0.35 + 0.65 * (1 - Math.pow(1 - growT, 3));
   var R = def.radius * grow;
-  var cx = def.x, cy = def.y - 30 * SF;
+  var cx = def.x,
+    cy = def.y - 30 * SF;
   var n = frontPass ? 10 : 16;
   ctx.save();
   for (var i = 0; i < n; i++) {
     // 황금각으로 흩뿌려 매 프레임 같은 자리에 같은 구름이 앉는다
     var a = i * 2.399 + (frontPass ? 1.1 : 0);
-    var frac = frontPass ? 0.72 + (i % 3) * 0.13
-                         : Math.sqrt((i + 0.5) / n);
+    var frac = frontPass ? 0.72 + (i % 3) * 0.13 : Math.sqrt((i + 0.5) / n);
     var drift = reduced ? 0 : Math.sin(timeNow * 0.9 + i * 1.7) * 9 * SF;
     var px = cx + Math.cos(a) * R * frac + drift;
-    var py = cy + Math.sin(a) * R * 0.62 * frac +
-             (reduced ? 0 : Math.cos(timeNow * 0.7 + i * 2.3) * 5 * SF);
-    var pr = (30 + (i % 4) * 8) * SF * grow *
-             (reduced ? 1 : 1 + Math.sin(timeNow * 1.6 + i) * 0.07);
-    var tone = i % 3 === 0 ? "230,224,255"
-             : i % 3 === 1 ? "207,200,232" : "168,160,200";
-    var pa = alpha * (frontPass ? 0.30 : 0.52);
-    var grad = ctx.createRadialGradient(px, py - pr * 0.25, pr * 0.15,
-                                        px, py, pr);
+    var py =
+      cy +
+      Math.sin(a) * R * 0.62 * frac +
+      (reduced ? 0 : Math.cos(timeNow * 0.7 + i * 2.3) * 5 * SF);
+    var pr =
+      (30 + (i % 4) * 8) *
+      SF *
+      grow *
+      (reduced ? 1 : 1 + Math.sin(timeNow * 1.6 + i) * 0.07);
+    var tone =
+      i % 3 === 0 ? "230,224,255" : i % 3 === 1 ? "207,200,232" : "168,160,200";
+    var pa = alpha * (frontPass ? 0.3 : 0.52);
+    var grad = ctx.createRadialGradient(
+      px,
+      py - pr * 0.25,
+      pr * 0.15,
+      px,
+      py,
+      pr,
+    );
     grad.addColorStop(0, "rgba(" + tone + "," + pa.toFixed(3) + ")");
-    grad.addColorStop(0.72, "rgba(" + tone + "," + (pa * 0.72).toFixed(3) + ")");
+    grad.addColorStop(
+      0.72,
+      "rgba(" + tone + "," + (pa * 0.72).toFixed(3) + ")",
+    );
     grad.addColorStop(1, "rgba(" + tone + ",0)");
     ctx.fillStyle = grad;
     ctx.beginPath();
@@ -1227,8 +1744,16 @@ function drawSmokeCloud(frontPass) {
   if (frontPass) {
     // 연막 가장자리에 장착 신발이 삐죽 나와 있다
     ctx.globalAlpha = alpha * 0.92;
-    drawSlipperDesign(cx + R * 0.58, def.y - 8 * SF, 46 * SF, -0.16,
-                      def.design, "rgba(207,200,232,.95)", 1, true);
+    drawSlipperDesign(
+      cx + R * 0.58,
+      def.y - 8 * SF,
+      46 * SF,
+      -0.16,
+      def.design,
+      "rgba(207,200,232,.95)",
+      1,
+      true,
+    );
     ctx.globalAlpha = 1;
   }
   ctx.restore();
@@ -1258,7 +1783,12 @@ function drawHero() {
     drawStarShape(hero.x - 26 * SF, hero.y - 8 * SF, 5.5 * SF * shoeTw, 0.4);
     ctx.fill();
     ctx.fillStyle = wornShoe.color;
-    drawStarShape(hero.x + 27 * SF, hero.y - 6 * SF, 4.5 * SF * (2 - shoeTw), -0.3);
+    drawStarShape(
+      hero.x + 27 * SF,
+      hero.y - 6 * SF,
+      4.5 * SF * (2 - shoeTw),
+      -0.3,
+    );
     ctx.fill();
     ctx.restore();
   }
@@ -1267,31 +1797,50 @@ function drawHero() {
   drawAura(pose);
   drawWings(pose); // 필살기 때만 펼쳐지는 날개 (평소엔 접혀 있음)
   drawDefenseBack(); // 궁수 회전방패 뒤쪽 슬리퍼
-  var img = pose && pose.bodyFrame ? heroImg(pose.bodyFrame)
-          : pose ? (pose.job === "warrior" ? warriorImg(pose.frame)
-                  : pose.job === "archer" ? archerImg(pose.frame)
-                  : pose.job === "mage" ? mageImg(pose.frame)
-                  : bomberImg(pose.frame))
-                 : heroImg(heroFrameName());
+  var img =
+    pose && pose.bodyFrame
+      ? heroImg(pose.bodyFrame)
+      : pose
+        ? pose.job === "warrior"
+          ? warriorImg(pose.frame)
+          : pose.job === "archer"
+            ? archerImg(pose.frame)
+            : pose.job === "mage"
+              ? mageImg(pose.frame)
+              : bomberImg(pose.frame)
+        : heroImg(heroFrameName());
   if (!img || !img.complete || img.naturalWidth === 0) {
-    if (pose) { img = heroImg(heroFrameName()); pose = null; }
-    if (!img || !img.complete || img.naturalWidth === 0) { drawAuraFront(); return; }
+    if (pose) {
+      img = heroImg(heroFrameName());
+      pose = null;
+    }
+    if (!img || !img.complete || img.naturalWidth === 0) {
+      drawAuraFront();
+      return;
+    }
   }
   // 공격 포즈가 없을 때만 평소 무기를 그린다(공격 중 중복 표시 없음).
   // 왕슬리퍼·보랏빛 별·폭탄는 캐릭터 앞 레이어(가장 위쪽)에
   // 그려 들고 있는 모습이 보이게 하고, 궁수 빛 활은 얼굴 뒤 레이어에
   // 그려 얼굴을 가리지 않게 한다(평소·공격 모두 같은 순서).
   var carry = pose ? null : carryWeaponPose();
-  var w = h * (pose ? (pose.canvasW || 320) : heroDef().canvasW) / 276;
+  var w = (h * (pose ? pose.canvasW || 320 : heroDef().canvasW)) / 276;
   // 전사 캔버스는 머리 위 프레임 때문에 292px로 더 높다(키·바닥선 동일)
-  var imgH = pose ? h * (pose.imgH || (pose.job === "warrior" ? 292 : 276)) / 276 : h;
+  var imgH = pose
+    ? (h * (pose.imgH || (pose.job === "warrior" ? 292 : 276))) / 276
+    : h;
   if (pose && pose.whirl) {
     drawWarriorWhirlTrail(pose);
     if (pose.depth < 0) drawWarriorWhirlSlipper(pose); // 뒤쪽에서는 몸 뒤
   }
   ctx.save();
-  if (hero.invuln > 0 && hero.hitT <= 0 && !hero.action && !hero.defense &&
-      state === "playing") {
+  if (
+    hero.invuln > 0 &&
+    hero.hitT <= 0 &&
+    !hero.action &&
+    !hero.defense &&
+    state === "playing"
+  ) {
     ctx.globalAlpha = Math.floor(timeNow * 14) % 2 === 0 ? 0.62 : 0.92;
   } else if (state === "playing" && heroInSmoke()) {
     ctx.globalAlpha = 0.86; // 숨어 있는 느낌만 살짝, 위치는 또렷하게
@@ -1321,11 +1870,13 @@ function drawHero() {
   // 방패돌진·연막 던지기 때는 큰 방어 그림이 무기 대신 앞에 선다.
   // 단 방어 그림이 실제로 떠 있는 동안만 손 무기를 숨긴다: 준비
   // 동작과 방어 종료 뒤 마무리까지 숨기면 신발이 아예 안 보인다.
-  var defensePose = hero.action && hero.action.kind === "lime" &&
-                    !!hero.defense;
-  if (pose && pose.job === "warrior" && !pose.whirl && !defensePose) drawWarriorSlipper(pose);
+  var defensePose =
+    hero.action && hero.action.kind === "lime" && !!hero.defense;
+  if (pose && pose.job === "warrior" && !pose.whirl && !defensePose)
+    drawWarriorSlipper(pose);
   else if (pose && pose.job === "mage") drawMageStar(pose);
-  else if (pose && pose.job === "bomber" && !defensePose) drawBomberSlipper(pose);
+  else if (pose && pose.job === "bomber" && !defensePose)
+    drawBomberSlipper(pose);
   else if (carry && carry.job === "warrior") drawWarriorSlipper(carry);
   else if (carry && carry.job === "mage") drawMageStar(carry);
   else if (carry && carry.job === "bomber") drawBomberSlipper(carry);
@@ -1337,55 +1888,85 @@ function drawHero() {
 function deathSeqFrame(m) {
   // 3줄 사망 연출 4프레임을 순서대로: 맞기 -> 끈/털/굽/왕관 -> 어지러움 -> 반짝
   var frac = m.dyingTotal > 0 ? m.dying / m.dyingTotal : 0;
-  return frac > 0.75 ? "death-1" : frac > 0.5 ? "death-2"
-       : frac > 0.25 ? "death-3" : "death-4";
+  return frac > 0.75
+    ? "death-1"
+    : frac > 0.5
+      ? "death-2"
+      : frac > 0.25
+        ? "death-3"
+        : "death-4";
 }
 function monsterFrameName(m) {
   if (m.isBoss) {
     var frames = monDef(m).frames;
-    if (m.dying > 0) return monDef(m).deathSeq ? deathSeqFrame(m)
-                           : m.dying > 0.55 ? "death-1" : "death-2";
+    if (m.dying > 0)
+      return monDef(m).deathSeq
+        ? deathSeqFrame(m)
+        : m.dying > 0.55
+          ? "death-1"
+          : "death-2";
     if (m.bossKind === "kingslipper") {
       if (m.mode === "crouch") return "idle-2";
       if (m.mode === "leap") return "special-1";
       if (m.mode === "land") return m.modeT < 0.38 ? "special-2" : "move-4";
       if (m.mode === "spinPrep" || m.mode === "spin") return "move-3";
-    } else
-    if (m.bossKind === "queen") {
+    } else if (m.bossKind === "queen") {
       if (m.mode === "throw") {
-        return m.modeT < QUEEN_THROW_FIRE_AT ? "throw-1"
-             : m.modeT < 0.62 ? "throw-2" : "throw-3";
+        return m.modeT < QUEEN_THROW_FIRE_AT
+          ? "throw-1"
+          : m.modeT < 0.62
+            ? "throw-2"
+            : "throw-3";
       }
-      if (m.mode === "summon") return m.modeT < QUEEN_SUMMON_FIRE_AT ? "summon-1" : "summon-2";
+      if (m.mode === "summon")
+        return m.modeT < QUEEN_SUMMON_FIRE_AT ? "summon-1" : "summon-2";
     } else if (m.bossKind !== "king") {
-      if (m.mode === "pattern") return m.modeT < 0.72 ? "special-1" : "special-2";
+      if (m.mode === "pattern")
+        return m.modeT < 0.72 ? "special-1" : "special-2";
     } else {
       if (m.mode === "crouch") return "jump-1";
       if (m.mode === "leap") return "jump-2";
       if (m.mode === "land") return "jump-3";
     }
     if (m.hitT > 0) return m.hitT > 0.18 ? "hit-1" : "hit-2";
-    if (m.mode === "entrance") return frames.idle[Math.floor(timeNow / 0.42) % 2];
+    if (m.mode === "entrance")
+      return frames.idle[Math.floor(timeNow / 0.42) % 2];
     return frames.move[Math.floor(m.hopT) % 4];
   }
-  if (m.dying > 0) return monDef(m).deathSeq ? deathSeqFrame(m)
-                         : m.dying > 0.45 ? "death-1" : "death-2";
+  if (m.dying > 0)
+    return monDef(m).deathSeq
+      ? deathSeqFrame(m)
+      : m.dying > 0.45
+        ? "death-1"
+        : "death-2";
   if (m.hitT > 0) return m.hitT > 0.18 ? "hit-1" : "hit-2";
   if (m.type === "heel" && m.heelPhase === 1) return "special-1";
   if (m.type === "heel" && m.heelPhase === 2) return "special-2";
   if (m.type === "spit" && m.spitT > 0) {
     var spitElapsed = SPIT_ANIM_T - m.spitT;
-    return spitElapsed < SPIT_FIRE_AT ? "spit-1" : spitElapsed < 0.58 ? "spit-2" : "spit-3";
+    return spitElapsed < SPIT_FIRE_AT
+      ? "spit-1"
+      : spitElapsed < 0.58
+        ? "spit-2"
+        : "spit-3";
   }
-  if (m.type === "boom" && m.fuseT > 0) return m.fuseT < 0.45 ? "special-1" : "special-2";
+  if (m.type === "boom" && m.fuseT > 0)
+    return m.fuseT < 0.45 ? "special-1" : "special-2";
   if (m.type === "zombie" && m.dashT > 0) return "special-2";
   if (m.type === "gold" && m.lifeT > 7.5) return "special-2";
-  if (state !== "playing") return monDef(m).frames.idle[Math.floor(timeNow / 0.5 + m.hopT) % 2];
+  if (state !== "playing")
+    return monDef(m).frames.idle[Math.floor(timeNow / 0.5 + m.hopT) % 2];
   return monDef(m).frames.move[Math.floor(m.hopT) % 4];
 }
 function drawBossTelegraph() {
   var m = bossRef;
-  if (m && m.bossKind === "dragon" && m.dying <= 0 && m.mode === "pattern" && !m.patternFired) {
+  if (
+    m &&
+    m.bossKind === "dragon" &&
+    m.dying <= 0 &&
+    m.mode === "pattern" &&
+    !m.patternFired
+  ) {
     // 불 뿜기 부채꼴 예고
     ctx.save();
     ctx.fillStyle = "rgba(255,122,26,.20)";
@@ -1402,13 +1983,20 @@ function drawBossTelegraph() {
     ctx.restore();
     return;
   }
-  if (m && m.bossKind === "kingslipper" && m.dying <= 0 && m.mode === "spinPrep") {
+  if (
+    m &&
+    m.bossKind === "kingslipper" &&
+    m.dying <= 0 &&
+    m.mode === "spinPrep"
+  ) {
     // 회전 돌진 예고: 돌진 방향 복도를 표시한다
     ctx.save();
     ctx.translate(m.x, m.y - 6);
     ctx.rotate(Math.atan2(m.dashDy, m.dashDx));
     ctx.fillStyle = "rgba(255,45,85,.16)";
-    ctx.strokeStyle = m.landLocked ? "rgba(255,45,85,.98)" : "rgba(255,210,62,.95)";
+    ctx.strokeStyle = m.landLocked
+      ? "rgba(255,45,85,.98)"
+      : "rgba(255,210,62,.95)";
     ctx.lineWidth = m.landLocked ? 4 : 3;
     ctx.setLineDash(m.landLocked ? [] : [10, 7]);
     ctx.beginPath();
@@ -1419,16 +2007,31 @@ function drawBossTelegraph() {
     ctx.restore();
     return;
   }
-  if (!m || (m.bossKind !== "king" && m.bossKind !== "kingslipper") ||
-      m.dying > 0 || (m.mode !== "crouch" && m.mode !== "leap")) return;
+  if (
+    !m ||
+    (m.bossKind !== "king" && m.bossKind !== "kingslipper") ||
+    m.dying > 0 ||
+    (m.mode !== "crouch" && m.mode !== "leap")
+  )
+    return;
   var r = bossLandingRadius();
   var pulse = reduced ? 0 : Math.sin(timeNow * 14) * 0.05;
   ctx.save();
   ctx.fillStyle = "rgba(255,45,85,.16)";
   ctx.beginPath();
-  ctx.ellipse(m.landX, m.landY, r * (1 + pulse), r * 0.72 * (1 + pulse), 0, 0, Math.PI * 2);
+  ctx.ellipse(
+    m.landX,
+    m.landY,
+    r * (1 + pulse),
+    r * 0.72 * (1 + pulse),
+    0,
+    0,
+    Math.PI * 2,
+  );
   ctx.fill();
-  ctx.strokeStyle = m.landLocked ? "rgba(255,45,85,.98)" : "rgba(255,210,62,.95)";
+  ctx.strokeStyle = m.landLocked
+    ? "rgba(255,45,85,.98)"
+    : "rgba(255,210,62,.95)";
   ctx.lineWidth = m.landLocked ? 4.5 : 3.5;
   ctx.setLineDash(m.landLocked ? [] : [10, 7]);
   ctx.beginPath();
@@ -1446,26 +2049,35 @@ function drawMonster(m) {
   var def = monDef(m);
   var capS = bossCapScale(m);
   var w = def.drawW * SF * capS;
-  var h = w * def.canvasH / def.canvasW;
-  var hop = (m.dying > 0 || m.stun > 0 || (m.isBoss && m.mode !== "chase") ||
-             (m.type === "spit" && m.spitT > 0))
-    ? 0 : Math.abs(Math.sin(m.hopT * 1.9)) * (m.isBoss ? 8 : (m.type === "tank" || m.type === "ugg") ? 6 : 11) * SF;
+  var h = (w * def.canvasH) / def.canvasW;
+  var hop =
+    m.dying > 0 ||
+    m.stun > 0 ||
+    (m.isBoss && m.mode !== "chase") ||
+    (m.type === "spit" && m.spitT > 0)
+      ? 0
+      : Math.abs(Math.sin(m.hopT * 1.9)) *
+        (m.isBoss ? 8 : m.type === "tank" || m.type === "ugg" ? 6 : 11) *
+        SF;
   if (m.isBoss) hop += m.airH || 0;
-  var spawnScale = m.spawnT < 1 ? 0.3 + 0.7 * (1 - Math.pow(1 - m.spawnT, 3)) : 1;
-  var squashY = 1, squashX = 1;
+  var spawnScale =
+    m.spawnT < 1 ? 0.3 + 0.7 * (1 - Math.pow(1 - m.spawnT, 3)) : 1;
+  var squashY = 1,
+    squashX = 1;
   if (m.hitT > 0) {
     var k = Math.sin((m.hitT / 0.42) * Math.PI);
     squashY = 1 - 0.26 * k;
     squashX = 1 + 0.2 * k;
   }
-  var shadowScale = m.isBoss && m.airH > 0 ? Math.max(0.45, 1 - m.airH / (240 * SF)) : 1;
+  var shadowScale =
+    m.isBoss && m.airH > 0 ? Math.max(0.45, 1 - m.airH / (240 * SF)) : 1;
   var bodyW = w * (def.bodyFrac || (m.type === "spit" ? 0.5 : 0.72));
   drawShadow(m.x, m.y, bodyW * spawnScale * shadowScale);
   if (m.type === "boom" && m.fuseT > 0 && m.dying <= 0) {
     // 폭발 경고 링: 차오를수록 진해진다
     var fr = Math.min(1, m.fuseT / 0.85);
     ctx.save();
-    ctx.fillStyle = "rgba(255,45,85," + (0.10 + fr * 0.16).toFixed(3) + ")";
+    ctx.fillStyle = "rgba(255,45,85," + (0.1 + fr * 0.16).toFixed(3) + ")";
     ctx.beginPath();
     ctx.ellipse(m.x, m.y, 96 * SF, 96 * SF * 0.72, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -1484,8 +2096,12 @@ function drawMonster(m) {
     ctx.fillStyle = "#ffd23e";
     for (var gi = 0; gi < 3; gi++) {
       var ga = timeNow * 3.4 + gi * 2.1;
-      drawSparkleShape(m.x + Math.cos(ga) * 34 * SF,
-        monCenterY(m) + Math.sin(ga) * 22 * SF - 8 * SF, 7 * SF, ga);
+      drawSparkleShape(
+        m.x + Math.cos(ga) * 34 * SF,
+        monCenterY(m) + Math.sin(ga) * 22 * SF - 8 * SF,
+        7 * SF,
+        ga,
+      );
       ctx.fill();
     }
     ctx.restore();
@@ -1495,25 +2111,37 @@ function drawMonster(m) {
     ctx.save();
     ctx.translate(m.x, m.y - hop);
     // 왕슬리퍼 회전 돌진: 몸 중심 기준으로 빙글빙글 돈다
-    if (m.bossKind === "kingslipper" && (m.mode === "spin" || m.mode === "spinPrep") &&
-        m.dying <= 0 && !reduced) {
+    if (
+      m.bossKind === "kingslipper" &&
+      (m.mode === "spin" || m.mode === "spinPrep") &&
+      m.dying <= 0 &&
+      !reduced
+    ) {
       ctx.translate(0, -def.centerOff * SF * capS);
       ctx.rotate((m.spinRot || 0) * (m.face > 0 ? 1 : -1));
       ctx.translate(0, def.centerOff * SF * capS);
     }
     // most sprites face left (flip when heading right); the spitter's
     // blob is drawn on its right, so it flips the other way
-    var flip = def.flipRight ? (m.face > 0 ? -1 : 1) : (m.face > 0 ? 1 : -1);
+    var flip = def.flipRight ? (m.face > 0 ? -1 : 1) : m.face > 0 ? 1 : -1;
     ctx.scale(flip * spawnScale * squashX, spawnScale * squashY);
     if (m.hitT > 0.3) ctx.filter = "brightness(2.2) saturate(.4)";
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(img, -w * def.anchorX / def.canvasW, -h * def.baseline / def.canvasH, w, h);
+    ctx.drawImage(
+      img,
+      (-w * def.anchorX) / def.canvasW,
+      (-h * def.baseline) / def.canvasH,
+      w,
+      h,
+    );
     ctx.restore();
     ctx.imageSmoothingEnabled = true;
   }
   if (!m.isBoss && m.dying <= 0 && m.spawnT >= 1) {
-    var bw = def.hpBarW * SF, bh = 7;
-    var bx = m.x - bw / 2, by = m.y - hop - h * def.baseline / def.canvasH - 8;
+    var bw = def.hpBarW * SF,
+      bh = 7;
+    var bx = m.x - bw / 2,
+      by = m.y - hop - (h * def.baseline) / def.canvasH - 8;
     ctx.fillStyle = "rgba(20,16,38,.78)";
     ctx.strokeStyle = "rgba(233,228,255,.5)";
     ctx.lineWidth = 1.2;
@@ -1548,7 +2176,10 @@ function drawEnemyProjectile(p) {
     ctx.restore();
     return;
   }
-  var img = imgCache[p.queen ? "assets/boss-queen/blob.webp" : "assets/monster-spit/blob.webp"];
+  var img =
+    imgCache[
+      p.queen ? "assets/boss-queen/blob.webp" : "assets/monster-spit/blob.webp"
+    ];
   var ang = Math.atan2(p.vy, p.vx);
   var wob = reduced ? 1 : 1 + Math.sin(p.life * 18) * 0.07;
   ctx.save();
@@ -1622,7 +2253,15 @@ function drawSlipper(p) {
   // soft ground shadow so the flight height reads
   ctx.fillStyle = "rgba(8,6,18,.30)";
   ctx.beginPath();
-  ctx.ellipse(p.x, Math.min(H - 8, p.y + 34 * SF), w * 0.34, w * 0.09, 0, 0, Math.PI * 2);
+  ctx.ellipse(
+    p.x,
+    Math.min(H - 8, p.y + 34 * SF),
+    w * 0.34,
+    w * 0.09,
+    0,
+    0,
+    Math.PI * 2,
+  );
   ctx.fill();
   // wobbly spin: rotation plus a little jelly squash and bob,
   // 직업 빛 글로우를 입혀 날아간다
@@ -1632,15 +2271,29 @@ function drawSlipper(p) {
     var bt = Math.min(1, p.phaseT / 0.26);
     squash = 1 + Math.sin(bt * Math.PI) * 0.16; // landing squash
   }
-  drawSlipperDesign(p.x, p.y + bob, w,
+  drawSlipperDesign(
+    p.x,
+    p.y + bob,
+    w,
     p.rot + (reduced ? 0 : Math.sin(p.life * 17) * 0.1),
-    p.design, jobDef().ring, squash);
+    p.design,
+    jobDef().ring,
+    squash,
+  );
 }
 // ----- moonlight glitter powder (silver ponytail ult) -----
 // The comet trails and light pillars used to be plain straight lines;
 // they are now drawn as scattered, twinkling glitter specks instead.
-var GLITTER_COLORS = ["#ffffff", "#f4efff", "#e6dcff", "#c9a7ff",
-                      "#a7f3d0", "#ffffff", "#8b5cf6", "#d1fae5"];
+var GLITTER_COLORS = [
+  "#ffffff",
+  "#f4efff",
+  "#e6dcff",
+  "#c9a7ff",
+  "#a7f3d0",
+  "#ffffff",
+  "#8b5cf6",
+  "#d1fae5",
+];
 function glitterHash(n) {
   var x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
@@ -1678,8 +2331,9 @@ function drawGlitterSpeck(x, y, r, color, a, sparkle, rot) {
 // a comet and a pillar per monster, thousands of tiny paths — tanked
 // the frame rate during the ult, so the hero and monsters moved in
 // visible frame-by-frame steps with a trailing-ghost look.
-var glitterTrailSprites = null, glitterPillarSprites = null,
-    glitterGlowSprite = null;
+var glitterTrailSprites = null,
+  glitterPillarSprites = null,
+  glitterGlowSprite = null;
 function sparklePathOn(g, x, y, r, rot) {
   g.save();
   g.translate(x, y);
@@ -1701,8 +2355,11 @@ function makeGlitterSprites() {
   // dense and bright at the head, spreading and fading to the tail
   glitterTrailSprites = [];
   for (v = 0; v < 3; v++) {
-    c = document.createElement("canvas"); c.width = 340; c.height = 140;
-    g = c.getContext("2d"); seed = 7.3;
+    c = document.createElement("canvas");
+    c.width = 340;
+    c.height = 140;
+    g = c.getContext("2d");
+    seed = 7.3;
     for (i = 0; i < 110; i++) {
       h1 = glitterHash(seed + i * 3.17);
       h2 = glitterHash(seed + i * 7.91 + 40);
@@ -1718,11 +2375,18 @@ function makeGlitterSprites() {
       if (i % 4 === 0) {
         // soft powder puff under the specks, so it reads as a cloud
         g.globalAlpha = a * 0.22;
-        g.beginPath(); g.arc(gx, gy, r * 3.4, 0, Math.PI * 2); g.fill();
+        g.beginPath();
+        g.arc(gx, gy, r * 3.4, 0, Math.PI * 2);
+        g.fill();
       }
       g.globalAlpha = Math.min(1, a);
-      if (i % 4 === 0) sparklePathOn(g, gx, gy, r * 3.2, seed + i * 0.9 + v * 0.7);
-      else { g.beginPath(); g.arc(gx, gy, r, 0, Math.PI * 2); g.fill(); }
+      if (i % 4 === 0)
+        sparklePathOn(g, gx, gy, r * 3.2, seed + i * 0.9 + v * 0.7);
+      else {
+        g.beginPath();
+        g.arc(gx, gy, r, 0, Math.PI * 2);
+        g.fill();
+      }
     }
     glitterTrailSprites.push(c);
   }
@@ -1730,8 +2394,11 @@ function makeGlitterSprites() {
   // scrolling downward with wrap-around so it rains inside the pillar
   glitterPillarSprites = [];
   for (v = 0; v < 3; v++) {
-    c = document.createElement("canvas"); c.width = 180; c.height = 340;
-    g = c.getContext("2d"); seed = 3.9;
+    c = document.createElement("canvas");
+    c.width = 180;
+    c.height = 340;
+    g = c.getContext("2d");
+    seed = 3.9;
     for (i = 0; i < 130; i++) {
       h1 = glitterHash(seed + i * 3.71);
       h2 = glitterHash(seed + i * 9.13 + 60);
@@ -1746,16 +2413,24 @@ function makeGlitterSprites() {
       g.fillStyle = color;
       if (i % 4 === 0) {
         g.globalAlpha = a * 0.15;
-        g.beginPath(); g.arc(px2, py2, r * 3.2, 0, Math.PI * 2); g.fill();
+        g.beginPath();
+        g.arc(px2, py2, r * 3.2, 0, Math.PI * 2);
+        g.fill();
       }
       g.globalAlpha = Math.min(1, a);
       if (i % 5 === 0) sparklePathOn(g, px2, py2, r * 3, seed + i + v * 0.8);
-      else { g.beginPath(); g.arc(px2, py2, r, 0, Math.PI * 2); g.fill(); }
+      else {
+        g.beginPath();
+        g.arc(px2, py2, r, 0, Math.PI * 2);
+        g.fill();
+      }
     }
     glitterPillarSprites.push(c);
   }
   // comet head glow, blitted instead of a fresh radial gradient
-  c = document.createElement("canvas"); c.width = 96; c.height = 96;
+  c = document.createElement("canvas");
+  c.width = 96;
+  c.height = 96;
   g = c.getContext("2d");
   var grad = g.createRadialGradient(48, 48, 2, 48, 48, 48);
   grad.addColorStop(0, "rgba(255,255,255,.85)");
@@ -1770,8 +2445,10 @@ function drawCometGlitterTrail(p, alpha, trailT) {
   var speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy) || 1;
   var len = speed * trailT;
   var hgt = 90 * (p.size / 12);
-  var spr = glitterTrailSprites[reduced ? 0
-    : Math.abs(Math.floor(timeNow * 9 + p.rot * 3)) % 3];
+  var spr =
+    glitterTrailSprites[
+      reduced ? 0 : Math.abs(Math.floor(timeNow * 9 + p.rot * 3)) % 3
+    ];
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(Math.atan2(p.vy, p.vx));
@@ -1793,9 +2470,12 @@ function drawGlitterPillar(p, t) {
   ctx.fillStyle = pg;
   ctx.fillRect(p.x - pw * 0.85, p.y - p.size, pw * 1.7, p.size);
   var seed = p.x * 0.37 + p.y * 0.11;
-  var spr = glitterPillarSprites[reduced ? 0
-    : Math.abs(Math.floor(timeNow * 8 + p.x * 0.13)) % 3];
-  var dw = pw * 2.6, dh = p.size;
+  var spr =
+    glitterPillarSprites[
+      reduced ? 0 : Math.abs(Math.floor(timeNow * 8 + p.x * 0.13)) % 3
+    ];
+  var dw = pw * 2.6,
+    dh = p.size;
   var off = reduced ? 0 : ((t * 0.6) % 1) * dh; // powder rains downward
   ctx.save();
   ctx.beginPath();
@@ -1815,17 +2495,26 @@ function drawGlitterPillar(p, t) {
   for (var j = 0; j < (reduced ? 5 : 10); j++) {
     var ja = glitterHash(seed + j * 11.3 + 200) * Math.PI * 2;
     var jr = glitterHash(seed + j * 4.9 + 260);
-    drawGlitterSpeck(p.x + Math.cos(ja) * pw * 0.95 * jr,
-                     p.y - 2 + Math.sin(ja) * pw * 0.3 * jr,
-                     1.4 + jr * 2, GLITTER_COLORS[j % GLITTER_COLORS.length],
-                     fade * (reduced ? 0.8 : 0.4 + 0.6 * Math.abs(Math.sin(timeNow * 9 + j * 1.7))),
-                     j % 3 === 0, ja);
+    drawGlitterSpeck(
+      p.x + Math.cos(ja) * pw * 0.95 * jr,
+      p.y - 2 + Math.sin(ja) * pw * 0.3 * jr,
+      1.4 + jr * 2,
+      GLITTER_COLORS[j % GLITTER_COLORS.length],
+      fade *
+        (reduced ? 0.8 : 0.4 + 0.6 * Math.abs(Math.sin(timeNow * 9 + j * 1.7))),
+      j % 3 === 0,
+      ja,
+    );
   }
 }
 function drawParticles(groundPass) {
   particles.forEach(function (p) {
     if (p.life < 0) return;
-    if (((p.type === "crack" || p.type === "bigmoon" || p.type === "footprint")) !== !!groundPass) return;
+    if (
+      (p.type === "crack" || p.type === "bigmoon" || p.type === "footprint") !==
+      !!groundPass
+    )
+      return;
     var t = p.life / p.maxLife;
     var alpha = t < 0.65 ? 1 : 1 - (t - 0.65) / 0.35;
     ctx.save();
@@ -1864,7 +2553,10 @@ function drawParticles(groundPass) {
       ctx.globalAlpha = Math.max(0, ca);
       var glow = ctx.createRadialGradient(p.x, p.y, 4, p.x, p.y, p.size);
       glow.addColorStop(0, p.color.replace(/,[\d.]+\)$/, ",.5)"));
-      glow.addColorStop(0.55, (p.glow2 || p.color).replace(/,[\d.]+\)$/, ",.22)"));
+      glow.addColorStop(
+        0.55,
+        (p.glow2 || p.color).replace(/,[\d.]+\)$/, ",.22)"),
+      );
       glow.addColorStop(1, p.color.replace(/,[\d.]+\)$/, ",0)"));
       ctx.fillStyle = glow;
       ctx.beginPath();
@@ -1895,10 +2587,25 @@ function drawParticles(groundPass) {
       ctx.strokeStyle = p.color;
       ctx.lineWidth = 4 * (1 - t) + 1;
       ctx.beginPath();
-      ctx.ellipse(p.x, p.y, p.size + t * 64, (p.size + t * 64) * 0.72, 0, 0, Math.PI * 2);
+      ctx.ellipse(
+        p.x,
+        p.y,
+        p.size + t * 64,
+        (p.size + t * 64) * 0.72,
+        0,
+        0,
+        Math.PI * 2,
+      );
       ctx.stroke();
     } else if (p.type === "flash") {
-      var fg = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, p.size * (0.5 + t * 1.6));
+      var fg = ctx.createRadialGradient(
+        p.x,
+        p.y,
+        2,
+        p.x,
+        p.y,
+        p.size * (0.5 + t * 1.6),
+      );
       fg.addColorStop(0, "rgba(255,255,255,.95)");
       fg.addColorStop(0.45, p.color);
       fg.addColorStop(1, "rgba(255,255,255,0)");
@@ -1914,11 +2621,17 @@ function drawParticles(groundPass) {
         var long = ii % 2 === 0;
         var inner = p.size * (0.3 + t * 0.55);
         var outer = p.size * ((long ? 0.95 : 0.68) + t * 0.75);
-        ctx.strokeStyle = long ? "#ffffff" : (p.altColor || "#ffd23e");
+        ctx.strokeStyle = long ? "#ffffff" : p.altColor || "#ffd23e";
         ctx.lineWidth = (long ? 5 : 3.5) * (1 - t * 0.6);
         ctx.beginPath();
-        ctx.moveTo(p.x + Math.cos(ia) * inner, p.y + Math.sin(ia) * inner * 0.88);
-        ctx.lineTo(p.x + Math.cos(ia) * outer, p.y + Math.sin(ia) * outer * 0.88);
+        ctx.moveTo(
+          p.x + Math.cos(ia) * inner,
+          p.y + Math.sin(ia) * inner * 0.88,
+        );
+        ctx.lineTo(
+          p.x + Math.cos(ia) * outer,
+          p.y + Math.sin(ia) * outer * 0.88,
+        );
         ctx.stroke();
       }
     } else if (p.type === "pillar" && p.glitter) {
@@ -1943,9 +2656,17 @@ function drawParticles(groundPass) {
       ctx.stroke();
     } else if (p.type === "bigmoon") {
       // the silver ult's crescent moon: lavender halo, pale moon, tiny stars
-      var mIn = Math.min(1, t / 0.16), mOut = t > 0.68 ? 1 - (t - 0.68) / 0.32 : 1;
+      var mIn = Math.min(1, t / 0.16),
+        mOut = t > 0.68 ? 1 - (t - 0.68) / 0.32 : 1;
       ctx.globalAlpha = Math.max(0, Math.min(mIn, mOut));
-      var mg = ctx.createRadialGradient(p.x, p.y, p.size * 0.2, p.x, p.y, p.size * 2.3);
+      var mg = ctx.createRadialGradient(
+        p.x,
+        p.y,
+        p.size * 0.2,
+        p.x,
+        p.y,
+        p.size * 2.3,
+      );
       mg.addColorStop(0, "rgba(201,167,255,.5)");
       mg.addColorStop(0.55, "rgba(167,139,250,.22)");
       mg.addColorStop(1, "rgba(167,139,250,0)");
@@ -1956,39 +2677,61 @@ function drawParticles(groundPass) {
       ctx.fillStyle = "#f4efff";
       drawCrescentShape(p.x, p.y, p.size, p.rot);
       ctx.fillStyle = "rgba(230,220,255,.85)";
-      drawCrescentShape(p.x - p.size * 0.14, p.y - p.size * 0.1, p.size * 0.82, p.rot);
-      var moonStars = [[0.75, -0.72, 9], [1.05, 0.18, 7], [0.55, 0.85, 8], [-0.95, -0.55, 6.5], [1.3, -0.45, 5.5]];
+      drawCrescentShape(
+        p.x - p.size * 0.14,
+        p.y - p.size * 0.1,
+        p.size * 0.82,
+        p.rot,
+      );
+      var moonStars = [
+        [0.75, -0.72, 9],
+        [1.05, 0.18, 7],
+        [0.55, 0.85, 8],
+        [-0.95, -0.55, 6.5],
+        [1.3, -0.45, 5.5],
+      ];
       ctx.fillStyle = "#ffffff";
       moonStars.forEach(function (ms, mi) {
         var tw2 = reduced ? 1 : 0.65 + 0.35 * Math.sin(timeNow * 7 + mi * 1.7);
-        drawStarShape(p.x + ms[0] * p.size, p.y + ms[1] * p.size,
-                      ms[2] * SF * tw2, mi * 0.9);
+        drawStarShape(
+          p.x + ms[0] * p.size,
+          p.y + ms[1] * p.size,
+          ms[2] * SF * tw2,
+          mi * 0.9,
+        );
         ctx.fill();
       });
     } else if (p.type === "arc") {
       // crackling electric arc, flickering as it fades
-      var aflick = reduced ? 1 : (Math.floor(p.life * 40) % 2 === 0 ? 1 : 0.45);
+      var aflick = reduced ? 1 : Math.floor(p.life * 40) % 2 === 0 ? 1 : 0.45;
       ctx.globalAlpha = Math.max(0, (1 - t) * aflick);
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot);
-      [[p.color, (p.w || 2) * 2.6], ["#ffffff", p.w || 2]].forEach(function (pass) {
+      [
+        [p.color, (p.w || 2) * 2.6],
+        ["#ffffff", p.w || 2],
+      ].forEach(function (pass) {
         ctx.strokeStyle = pass[0];
         ctx.lineWidth = pass[1];
         ctx.beginPath();
         p.pts.forEach(function (pt, pi) {
-          if (pi === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+          if (pi === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
         });
         ctx.stroke();
       });
     } else if (p.type === "bolt") {
       // jagged lightning bolt (boy ult), flickering as it fades
-      var flick = reduced ? 1 : (Math.floor(p.life * 36) % 2 === 0 ? 1 : 0.55);
+      var flick = reduced ? 1 : Math.floor(p.life * 36) % 2 === 0 ? 1 : 0.55;
       ctx.globalAlpha = Math.max(0, (1 - t) * flick);
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      [[p.color, (p.w || 4) * 2.6], ["#ffffff", p.w || 4]].forEach(function (pass) {
+      [
+        [p.color, (p.w || 4) * 2.6],
+        ["#ffffff", p.w || 4],
+      ].forEach(function (pass) {
         ctx.strokeStyle = pass[0];
         ctx.lineWidth = pass[1];
         ctx.beginPath();
@@ -2019,7 +2762,15 @@ function drawParticles(groundPass) {
       ctx.strokeStyle = p.color;
       ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.ellipse(p.x, p.y - 2, 30 * SF * (0.5 + t), 10 * SF * (0.5 + t), 0, 0, Math.PI * 2);
+      ctx.ellipse(
+        p.x,
+        p.y - 2,
+        30 * SF * (0.5 + t),
+        10 * SF * (0.5 + t),
+        0,
+        0,
+        Math.PI * 2,
+      );
       ctx.stroke();
     } else if (p.type === "fallstar" || p.type === "comet") {
       ctx.lineCap = "round";
@@ -2052,11 +2803,18 @@ function drawParticles(groundPass) {
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size * 0.3, 0, Math.PI * 2);
         ctx.fill();
-        var htw = reduced ? 0.85
+        var htw = reduced
+          ? 0.85
           : 0.65 + 0.35 * Math.sin(timeNow * 13 + p.rot * 9);
-        drawGlitterSpeck(p.x, p.y, p.size * 1.55 * htw, "#ffffff",
-                         alpha * 0.95, true,
-                         p.rot + (reduced ? 0 : timeNow * 2.2));
+        drawGlitterSpeck(
+          p.x,
+          p.y,
+          p.size * 1.55 * htw,
+          "#ffffff",
+          alpha * 0.95,
+          true,
+          p.rot + (reduced ? 0 : timeNow * 2.2),
+        );
       } else {
         drawStarShape(p.x, p.y, p.size * (1 - t * 0.3), p.rot);
         ctx.fill();
@@ -2068,7 +2826,12 @@ function drawParticles(groundPass) {
       drawHeartShape(p.x, p.y, p.size * (1 - t * 0.18), sway);
       ctx.globalAlpha = Math.max(0, alpha * 0.55);
       ctx.fillStyle = "#ffffff";
-      drawHeartShape(p.x - p.size * 0.3, p.y - p.size * 0.34, p.size * 0.34, sway);
+      drawHeartShape(
+        p.x - p.size * 0.3,
+        p.y - p.size * 0.34,
+        p.size * 0.34,
+        sway,
+      );
     } else if (p.type === "crescent") {
       ctx.fillStyle = p.color;
       drawCrescentShape(p.x, p.y, p.size, p.rot);
@@ -2104,7 +2867,12 @@ function drawParticles(groundPass) {
       // 궁수 화살비: 슬리퍼 화살 / 빛 화살이 민트 빛 궤적을 끌며 쏟아진다
       ctx.globalAlpha = Math.max(0, t > 0.92 ? 1 - (t - 0.92) / 0.08 : 1);
       ctx.lineCap = "round";
-      var trailGrad = ctx.createLinearGradient(p.x - p.vx * 0.17, p.y - p.vy * 0.17, p.x, p.y);
+      var trailGrad = ctx.createLinearGradient(
+        p.x - p.vx * 0.17,
+        p.y - p.vy * 0.17,
+        p.x,
+        p.y,
+      );
       trailGrad.addColorStop(0, "rgba(46,230,168,0)");
       trailGrad.addColorStop(1, "rgba(46,230,168,.9)");
       ctx.strokeStyle = trailGrad;
@@ -2128,22 +2896,40 @@ function drawParticles(groundPass) {
         ctx.shadowBlur = 14 * SF;
         ctx.strokeStyle = "#5eead4";
         ctx.lineWidth = 4 * SF;
-        ctx.beginPath(); ctx.moveTo(-34 * SF, 0); ctx.lineTo(10 * SF, 0); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-34 * SF, 0);
+        ctx.lineTo(10 * SF, 0);
+        ctx.stroke();
         ctx.shadowBlur = 0;
         ctx.fillStyle = "#ffffff";
         ctx.strokeStyle = "#1b1b18";
         ctx.lineWidth = 1.8 * SF;
         ctx.beginPath();
-        ctx.moveTo(24 * SF, 0); ctx.lineTo(8 * SF, -7 * SF); ctx.lineTo(11 * SF, 0);
-        ctx.lineTo(8 * SF, 7 * SF); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.moveTo(24 * SF, 0);
+        ctx.lineTo(8 * SF, -7 * SF);
+        ctx.lineTo(11 * SF, 0);
+        ctx.lineTo(8 * SF, 7 * SF);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
         ctx.fillStyle = "#ff6bb5";
         ctx.beginPath();
-        ctx.moveTo(-34 * SF, 0); ctx.lineTo(-44 * SF, -9 * SF); ctx.lineTo(-38 * SF, 0);
-        ctx.lineTo(-44 * SF, 9 * SF); ctx.closePath(); ctx.fill();
+        ctx.moveTo(-34 * SF, 0);
+        ctx.lineTo(-44 * SF, -9 * SF);
+        ctx.lineTo(-38 * SF, 0);
+        ctx.lineTo(-44 * SF, 9 * SF);
+        ctx.closePath();
+        ctx.fill();
         ctx.restore();
       } else {
-        drawSlipperDesign(p.x, p.y, 54 * SF, p.rot + 0.5, p.design,
-                          "rgba(46,230,168,.98)");
+        drawSlipperDesign(
+          p.x,
+          p.y,
+          54 * SF,
+          p.rot + 0.5,
+          p.design,
+          "rgba(46,230,168,.98)",
+        );
       }
     } else if (p.type === "bombdrop") {
       // 큰 폭탄 낙하: 그림자·착탄 링이 좁아지며 폭발 직전까지.
@@ -2153,21 +2939,42 @@ function drawParticles(groundPass) {
       var dropY = p.y - (1 - bt2 * bt2) * 310 * SF;
       ctx.fillStyle = "rgba(8,6,18,.38)";
       ctx.beginPath();
-      ctx.ellipse(p.x, p.y + 10 * SF, p.size * (0.16 + bt2 * 0.3),
-                  p.size * (0.05 + bt2 * 0.09), 0, 0, Math.PI * 2);
+      ctx.ellipse(
+        p.x,
+        p.y + 10 * SF,
+        p.size * (0.16 + bt2 * 0.3),
+        p.size * (0.05 + bt2 * 0.09),
+        0,
+        0,
+        Math.PI * 2,
+      );
       ctx.fill();
       ctx.strokeStyle = "rgba(255,122,26,.92)";
       ctx.lineWidth = 3 * SF;
       ctx.beginPath();
-      ctx.ellipse(p.x, p.y + 10 * SF, p.size * (0.62 - bt2 * 0.24),
-                  p.size * (0.2 - bt2 * 0.07), 0, 0, Math.PI * 2);
+      ctx.ellipse(
+        p.x,
+        p.y + 10 * SF,
+        p.size * (0.62 - bt2 * 0.24),
+        p.size * (0.2 - bt2 * 0.07),
+        0,
+        0,
+        Math.PI * 2,
+      );
       ctx.stroke();
-      drawBombOnSlipper(p.x, dropY, p.size * 0.95,
-                        reduced ? 0 : Math.sin(p.life * 9 + p.rot) * 0.16,
-                        p.vr < 0, "rgba(255,122,26,.98)", p.design);
+      drawBombOnSlipper(
+        p.x,
+        dropY,
+        p.size * 0.95,
+        reduced ? 0 : Math.sin(p.life * 9 + p.rot) * 0.16,
+        p.vr < 0,
+        "rgba(255,122,26,.98)",
+        p.design,
+      );
     } else if (p.type === "giantslipper") {
       // 전사 필살기: 거대한 금빛 왕슬리퍼가 화면 위에서 내려찍힌다
-      var gw = p.size, gh = gw * 236 / 432;
+      var gw = p.size,
+        gh = (gw * 236) / 432;
       var fallT = Math.min(1, p.life / 0.38);
       var squash = 1;
       var gy2;
@@ -2177,7 +2984,7 @@ function drawParticles(groundPass) {
       } else {
         var holdT = Math.min(1, (p.life - 0.38) / 0.3);
         squash = 1 + Math.sin(holdT * Math.PI) * 0.16; // 착지 찌그러짐
-        gy2 = p.y - Math.max(0, (p.life - 0.72)) * 90 * SF; // 살짝 떠오르며 사라짐
+        gy2 = p.y - Math.max(0, p.life - 0.72) * 90 * SF; // 살짝 떠오르며 사라짐
         ctx.globalAlpha = Math.max(0, 1 - Math.max(0, (p.life - 0.74) / 0.31));
       }
       // 착탄 그림자
@@ -2185,12 +2992,26 @@ function drawParticles(groundPass) {
       ctx.globalAlpha *= 0.55;
       ctx.fillStyle = "rgba(8,6,18,.5)";
       ctx.beginPath();
-      ctx.ellipse(p.x, p.y + gh * 0.34, gw * (0.2 + fallT * 0.3),
-                  gh * (0.07 + fallT * 0.11), 0, 0, Math.PI * 2);
+      ctx.ellipse(
+        p.x,
+        p.y + gh * 0.34,
+        gw * (0.2 + fallT * 0.3),
+        gh * (0.07 + fallT * 0.11),
+        0,
+        0,
+        Math.PI * 2,
+      );
       ctx.fill();
       ctx.restore();
       // 금빛 후광
-      var gGlow = ctx.createRadialGradient(p.x, gy2, gw * 0.08, p.x, gy2, gw * 0.78);
+      var gGlow = ctx.createRadialGradient(
+        p.x,
+        gy2,
+        gw * 0.08,
+        p.x,
+        gy2,
+        gw * 0.78,
+      );
       gGlow.addColorStop(0, "rgba(255,210,62,.5)");
       gGlow.addColorStop(0.55, "rgba(255,210,62,.2)");
       gGlow.addColorStop(1, "rgba(255,210,62,0)");
@@ -2210,8 +3031,16 @@ function drawParticles(groundPass) {
           ctx.stroke();
         });
       }
-      drawSlipperDesign(p.x, gy2, gw, p.rot, p.design,
-                        "rgba(255,210,62,.98)", squash, p.face > 0);
+      drawSlipperDesign(
+        p.x,
+        gy2,
+        gw,
+        p.rot,
+        p.design,
+        "rgba(255,210,62,.98)",
+        squash,
+        p.face > 0,
+      );
       // 뒤꿈치 위 큰 왕관
       ctx.save();
       ctx.translate(p.x, gy2);
@@ -2220,7 +3049,9 @@ function drawParticles(groundPass) {
       ctx.fillStyle = "#ffd23e";
       ctx.strokeStyle = "#1b1b18";
       ctx.lineWidth = 3 * SF;
-      var kw2 = gw * 0.1, kx2 = -gw * 0.37, ky2 = -gh * 0.34;
+      var kw2 = gw * 0.1,
+        kx2 = -gw * 0.37,
+        ky2 = -gh * 0.34;
       ctx.beginPath();
       ctx.moveTo(kx2 - kw2, ky2 + kw2 * 0.55);
       ctx.lineTo(kx2 - kw2 * 0.85, ky2 - kw2 * 0.5);
@@ -2229,9 +3060,13 @@ function drawParticles(groundPass) {
       ctx.lineTo(kx2 + kw2 * 0.3, ky2 + kw2 * 0.05);
       ctx.lineTo(kx2 + kw2 * 0.85, ky2 - kw2 * 0.5);
       ctx.lineTo(kx2 + kw2, ky2 + kw2 * 0.55);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
       ctx.fillStyle = "#ff4d6d";
-      ctx.beginPath(); ctx.arc(kx2, ky2 + kw2 * 0.28, kw2 * 0.18, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.arc(kx2, ky2 + kw2 * 0.28, kw2 * 0.18, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = "#ffffff";
       drawStarShape(gw * 0.46, -gh * 0.24, 11 * SF, reduced ? 0 : timeNow * 6);
       ctx.fill();
@@ -2242,7 +3077,15 @@ function drawParticles(groundPass) {
       ctx.strokeStyle = p.color;
       ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.ellipse(p.x, p.y, p.size * (1.15 - t * 0.15), p.size * 0.72 * (1.15 - t * 0.15), 0, 0, Math.PI * 2);
+      ctx.ellipse(
+        p.x,
+        p.y,
+        p.size * (1.15 - t * 0.15),
+        p.size * 0.72 * (1.15 - t * 0.15),
+        0,
+        0,
+        Math.PI * 2,
+      );
       ctx.stroke();
       ctx.globalAlpha = Math.max(0, (0.16 + t * 0.2) * (p.soft ? 0.45 : 1));
       ctx.fillStyle = p.color;
@@ -2272,24 +3115,43 @@ function drawParticles(groundPass) {
       ctx.strokeStyle = "#1b1b18";
       ctx.lineWidth = 2 * SF;
       drawStarShape(0, 0, p.size * 0.58, 0);
-      ctx.fill(); ctx.stroke();
+      ctx.fill();
+      ctx.stroke();
       ctx.restore();
     } else if (p.type === "defenseshoe") {
       // 마법사 순간이동 신발 잔상: 장착 신발 그림이 빛 색으로 사라진다
       ctx.globalAlpha = Math.max(0, (1 - t) * 0.92);
-      drawSlipperDesign(p.x, p.y, p.size * (1 + t * 0.22), p.rot,
-                        p.design, p.color, 1, p.face > 0);
+      drawSlipperDesign(
+        p.x,
+        p.y,
+        p.size * (1 + t * 0.22),
+        p.rot,
+        p.design,
+        p.color,
+        1,
+        p.face > 0,
+      );
       ctx.fillStyle = "#ffffff";
-      drawStarShape(p.x + p.face * p.size * 0.34, p.y - p.size * 0.28,
-                    7 * SF * (1 - t * 0.4), reduced ? 0 : timeNow * 8);
+      drawStarShape(
+        p.x + p.face * p.size * 0.34,
+        p.y - p.size * 0.28,
+        7 * SF * (1 - t * 0.4),
+        reduced ? 0 : timeNow * 8,
+      );
       ctx.fill();
     } else if (p.type === "smoke") {
       // 연막 연기 한 덩이: 부드럽게 커지며 흩어진다
       var sIn = Math.min(1, t / 0.18);
       ctx.globalAlpha = Math.max(0, sIn * (1 - t) * 0.5);
       var sr2 = p.size * (0.55 + t * 0.85);
-      var sg = ctx.createRadialGradient(p.x, p.y - sr2 * 0.25, sr2 * 0.15,
-                                        p.x, p.y, sr2);
+      var sg = ctx.createRadialGradient(
+        p.x,
+        p.y - sr2 * 0.25,
+        sr2 * 0.15,
+        p.x,
+        p.y,
+        sr2,
+      );
       sg.addColorStop(0, "rgba(" + p.color + ",.9)");
       sg.addColorStop(0.72, "rgba(" + p.color + ",.55)");
       sg.addColorStop(1, "rgba(" + p.color + ",0)");
@@ -2297,7 +3159,8 @@ function drawParticles(groundPass) {
       ctx.beginPath();
       ctx.ellipse(p.x, p.y, sr2, sr2 * 0.78, 0, 0, Math.PI * 2);
       ctx.fill();
-    } else { // dot
+    } else {
+      // dot
       ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
@@ -2309,7 +3172,8 @@ function drawParticles(groundPass) {
 function drawPickups() {
   pickups.forEach(function (pk) {
     var bob = reduced ? 0 : Math.sin(timeNow * 5 + pk.x * 0.05) * 3;
-    var x = pk.x, y = pk.y + bob;
+    var x = pk.x,
+      y = pk.y + bob;
     ctx.save();
     ctx.translate(x, y);
     if (pk.kind === "exp") {
@@ -2318,22 +3182,34 @@ function drawPickups() {
       ctx.strokeStyle = "#1b1b18";
       ctx.lineWidth = 2;
       drawStarShape(0, 0, r, timeNow * 2.4);
-      ctx.fill(); ctx.stroke();
+      ctx.fill();
+      ctx.stroke();
       ctx.fillStyle = "#ffffff";
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.32, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.32, 0, Math.PI * 2);
+      ctx.fill();
     } else if (pk.kind === "coin") {
       var cr = (pk.value >= 10 ? 14 : 10.5) * SF;
       ctx.fillStyle = "#ffd23e";
       ctx.strokeStyle = "#1b1b18";
       ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.arc(0, 0, cr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, cr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
       ctx.strokeStyle = "#e8a90c";
       ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0, 0, cr * 0.62, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, cr * 0.62, 0, Math.PI * 2);
+      ctx.stroke();
       if (pk.value >= 10) {
         ctx.fillStyle = "#1b1b18";
-        ctx.font = "900 " + Math.round(13 * SF) + "px 'Pretendard Variable', Pretendard, sans-serif";
-        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font =
+          "900 " +
+          Math.round(13 * SF) +
+          "px 'Pretendard Variable', Pretendard, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
         ctx.fillText(String(pk.value), 0, 1);
       }
     } else if (pk.kind === "heart") {
@@ -2341,14 +3217,20 @@ function drawPickups() {
       ctx.strokeStyle = "#1b1b18";
       ctx.lineWidth = 2.2;
       drawHeartShape(0, 0, 15 * SF, 0);
-      ctx.fill(); ctx.stroke();
+      ctx.fill();
+      ctx.stroke();
       ctx.fillStyle = "rgba(255,255,255,.85)";
-      ctx.beginPath(); ctx.arc(-5 * SF, -5 * SF, 3.4 * SF, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.arc(-5 * SF, -5 * SF, 3.4 * SF, 0, Math.PI * 2);
+      ctx.fill();
     } else if (pk.kind === "bomb") {
       ctx.fillStyle = "#272136";
       ctx.strokeStyle = "#1b1b18";
       ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.arc(0, 2 * SF, 13 * SF, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 2 * SF, 13 * SF, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
       ctx.strokeStyle = "#ffd23e";
       ctx.lineWidth = 2.4;
       ctx.beginPath();
@@ -2359,7 +3241,9 @@ function drawPickups() {
       drawStarShape(14 * SF, -14 * SF, 6 * SF, timeNow * 6);
       ctx.fill();
       ctx.fillStyle = "rgba(255,255,255,.8)";
-      ctx.beginPath(); ctx.arc(-4.5 * SF, -2 * SF, 3.6 * SF, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.arc(-4.5 * SF, -2 * SF, 3.6 * SF, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   });
@@ -2369,7 +3253,12 @@ function drawFloaters() {
   floaters.forEach(function (f) {
     var t = f.life / f.maxLife;
     var rise = t * 54;
-    var scale = t < 0.22 ? 0.5 + (t / 0.22) * 0.65 : t < 0.4 ? 1.15 - ((t - 0.22) / 0.18) * 0.15 : 1;
+    var scale =
+      t < 0.22
+        ? 0.5 + (t / 0.22) * 0.65
+        : t < 0.4
+          ? 1.15 - ((t - 0.22) / 0.18) * 0.15
+          : 1;
     var alpha = t > 0.72 ? 1 - (t - 0.72) / 0.28 : 1;
     ctx.save();
     ctx.globalAlpha = Math.max(0, alpha);
@@ -2377,7 +3266,8 @@ function drawFloaters() {
     ctx.scale(scale, scale);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = "900 " + f.size + "px 'Pretendard Variable', Pretendard, sans-serif";
+    ctx.font =
+      "900 " + f.size + "px 'Pretendard Variable', Pretendard, sans-serif";
     ctx.lineWidth = 5;
     ctx.strokeStyle = "#1b1b18";
     ctx.strokeText(f.text, 0, 0);
@@ -2413,10 +3303,21 @@ function draw() {
   drawParticles(true); // ground crack/glow under the characters
   drawBossTelegraph();
   drawDefenseGround();
-  var entities = monsters.map(function (m) { return { y: m.y, draw: function () { drawMonster(m); } }; });
+  var entities = monsters.map(function (m) {
+    return {
+      y: m.y,
+      draw: function () {
+        drawMonster(m);
+      },
+    };
+  });
   if (state !== "ready") entities.push({ y: hero.y, draw: drawHero });
-  entities.sort(function (a, b) { return a.y - b.y; });
-  entities.forEach(function (e) { e.draw(); });
+  entities.sort(function (a, b) {
+    return a.y - b.y;
+  });
+  entities.forEach(function (e) {
+    e.draw();
+  });
   drawPickups();
   enemyProjectiles.forEach(drawEnemyProjectile);
   projectiles.forEach(drawProjectile);
@@ -2537,7 +3438,10 @@ function loop(ts) {
 // 양쪽에 다시 저장하므로, 게스트로 놀던 기록이 사라지지 않는다.
 // SUPABASE_CONFIG는 루트의 config.js에서 로드됨
 var CloudSync = (function () {
-  var client = null, user = null, libPromise = null, pushTimer = null;
+  var client = null,
+    user = null,
+    libPromise = null,
+    pushTimer = null;
   function configured() {
     return !!(SUPABASE_CONFIG.url && SUPABASE_CONFIG.anonKey);
   }
@@ -2549,7 +3453,9 @@ var CloudSync = (function () {
         // 버전 고정: 떠다니는 @2를 쓰면 바뀐 외부 코드가 로그인
         // 세션에 접근할 수 있어 정확한 버전으로 못 박는다
         s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0";
-        s.onload = function () { resolve(window.supabase); };
+        s.onload = function () {
+          resolve(window.supabase);
+        };
         s.onerror = reject;
         document.head.appendChild(s);
       });
@@ -2573,7 +3479,7 @@ var CloudSync = (function () {
       growth: growthState,
       progress: progressState,
       ranking: ranking,
-      records: Records.load()
+      records: Records.load(),
     };
   }
   // 서버 기록을 기기 기록과 합쳐서 적용한다 (어느 쪽도 잃지 않게)
@@ -2582,10 +3488,14 @@ var CloudSync = (function () {
     var local = collect();
     try {
       saveTotalCoins(Math.max(local.coins, Math.floor(Number(row.coins) || 0)));
-      var rg = row.growth, lg = local.growth;
-      if (rg && (Number(rg.level) > Number(lg.level)
-          || (Number(rg.level) === Number(lg.level)
-              && Number(rg.exp) > Number(lg.exp)))) {
+      var rg = row.growth,
+        lg = local.growth;
+      if (
+        rg &&
+        (Number(rg.level) > Number(lg.level) ||
+          (Number(rg.level) === Number(lg.level) &&
+            Number(rg.exp) > Number(lg.exp)))
+      ) {
         window.localStorage.setItem(GROWTH_STORAGE_KEY, JSON.stringify(rg));
         growthState = loadGrowth();
       }
@@ -2604,16 +3514,22 @@ var CloudSync = (function () {
         saveProgress(progressState);
         progressState = loadProgress();
       }
-      var rr = row.records, lr = local.records;
+      var rr = row.records,
+        lr = local.records;
       if (rr) {
         var merged = { version: 1, updatedAt: new Date().toISOString() };
-        ["bestLevel", "bestKills", "bestTimeSec", "clears"].forEach(function (k) {
-          merged[k] = Math.max(Math.floor(Number(lr[k]) || 0),
-                               Math.floor(Number(rr[k]) || 0));
-        });
+        ["bestLevel", "bestKills", "bestTimeSec", "clears"].forEach(
+          function (k) {
+            merged[k] = Math.max(
+              Math.floor(Number(lr[k]) || 0),
+              Math.floor(Number(rr[k]) || 0),
+            );
+          },
+        );
         window.localStorage.setItem(Records.KEY, JSON.stringify(merged));
       }
-      var rk = row.ranking, lk = local.ranking;
+      var rk = row.ranking,
+        lk = local.ranking;
       // 서버 닉네임도 규칙 검사를 통과한 것만 받아온다
       var remoteNick = "";
       [rk && rk.nickname, row.nickname].forEach(function (n) {
@@ -2625,16 +3541,21 @@ var CloudSync = (function () {
         if (rk.best && (!best || Number(rk.best.score) > Number(best.score))) {
           best = rk.best;
         }
-        window.localStorage.setItem(Ranking.KEY, JSON.stringify({
-          version: 1,
-          nickname: remoteNick || lk.nickname || "",
-          best: best,
-          updatedAt: new Date().toISOString()
-        }));
+        window.localStorage.setItem(
+          Ranking.KEY,
+          JSON.stringify({
+            version: 1,
+            nickname: remoteNick || lk.nickname || "",
+            best: best,
+            updatedAt: new Date().toISOString(),
+          }),
+        );
       } else if (remoteNick && !lk.nickname) {
         Ranking.setNickname(remoteNick);
       }
-    } catch (err) { /* 합치기 실패해도 기기 기록은 그대로 둔다 */ }
+    } catch (err) {
+      /* 합치기 실패해도 기기 기록은 그대로 둔다 */
+    }
     if (typeof refreshTotalCoins === "function") refreshTotalCoins();
     renderStartRecords();
   }
@@ -2642,11 +3563,16 @@ var CloudSync = (function () {
   function currentSessionUser() {
     if (user) return Promise.resolve(user);
     return ensureClient().then(function (c) {
-      return c.auth.getSession().then(function (res) {
-        var session = res && res.data ? res.data.session : null;
-        if (session && session.user) user = session.user;
-        return user;
-      }, function () { return null; });
+      return c.auth.getSession().then(
+        function (res) {
+          var session = res && res.data ? res.data.session : null;
+          if (session && session.user) user = session.user;
+          return user;
+        },
+        function () {
+          return null;
+        },
+      );
     });
   }
   // 게스트 랭킹 등록용 익명 계정: 닉네임을 등록할 때만 만든다.
@@ -2664,43 +3590,68 @@ var CloudSync = (function () {
   function rankingRow(data) {
     var best = data.ranking.best;
     return {
-      user_id: user.id, nickname: data.nickname,
-      score: best ? best.score : 0, best: best || null,
-      updated_at: new Date().toISOString()
+      user_id: user.id,
+      nickname: data.nickname,
+      score: best ? best.score : 0,
+      best: best || null,
+      updated_at: new Date().toISOString(),
     };
   }
   function isDuplicateError(err) {
-    return !!err && (err.code === "23505"
-      || /duplicate|unique/i.test(String(err.message || "")));
+    return (
+      !!err &&
+      (err.code === "23505" ||
+        /duplicate|unique/i.test(String(err.message || "")))
+    );
   }
   function push() {
     if (!configured()) return Promise.resolve(false);
     // 로그인했거나 닉네임이 등록된 게스트만 서버에 올린다
     if (!user && !validNicknameOf(Ranking.load()))
       return Promise.resolve(false);
-    return ensureGuestSession().then(function () {
-      if (!user) return false;
-      var data = collect();
-      var saveRow = Object.assign({ user_id: user.id,
-        updated_at: new Date().toISOString() }, data);
-      var jobs = [client.from("player_saves").upsert(saveRow)];
-      // 기록이 아직 없어도 닉네임 행을 올려 이름을 내 것으로 잡아둔다
-      // (score 0인 행은 랭킹 목록에 뜨지 않는다)
-      if (data.nickname)
-        jobs.push(client.from("ranking_entries").upsert(rankingRow(data)));
-      return Promise.all(jobs).then(function (results) {
-        if (results.some(function (r) { return r && isDuplicateError(r.error); }))
-          document.dispatchEvent(new CustomEvent("ranking-duplicate"));
-        return !results.some(function (r) { return r && r.error; });
-      });
-    }).then(function (ok) { return ok; }, function () { return false; });
+    return ensureGuestSession()
+      .then(function () {
+        if (!user) return false;
+        var data = collect();
+        var saveRow = Object.assign(
+          { user_id: user.id, updated_at: new Date().toISOString() },
+          data,
+        );
+        var jobs = [client.from("player_saves").upsert(saveRow)];
+        // 기록이 아직 없어도 닉네임 행을 올려 이름을 내 것으로 잡아둔다
+        // (score 0인 행은 랭킹 목록에 뜨지 않는다)
+        if (data.nickname)
+          jobs.push(client.from("ranking_entries").upsert(rankingRow(data)));
+        return Promise.all(jobs).then(function (results) {
+          if (
+            results.some(function (r) {
+              return r && isDuplicateError(r.error);
+            })
+          )
+            document.dispatchEvent(new CustomEvent("ranking-duplicate"));
+          return !results.some(function (r) {
+            return r && r.error;
+          });
+        });
+      })
+      .then(
+        function (ok) {
+          return ok;
+        },
+        function () {
+          return false;
+        },
+      );
   }
   // 저장이 잦은 게임이라 1.5초 조용해진 뒤 한 번만 올린다
   function schedule() {
     if (!configured()) return;
     if (!user && !validNicknameOf(Ranking.load())) return;
     if (pushTimer) clearTimeout(pushTimer);
-    pushTimer = setTimeout(function () { pushTimer = null; push(); }, 1500);
+    pushTimer = setTimeout(function () {
+      pushTimer = null;
+      push();
+    }, 1500);
   }
   // 닉네임 등록: 게스트면 익명 계정을 만들어 중복 확인 후 올린다.
   // 결과: { ok:true, local?:true } | { ok:false, code:"duplicate"|"error" }
@@ -2709,98 +3660,146 @@ var CloudSync = (function () {
     if (!checked.ok)
       return Promise.resolve({ ok: false, code: "invalid", msg: checked.msg });
     if (!configured()) return Promise.resolve({ ok: true, local: true });
-    return ensureGuestSession().then(function () {
-      if (!user) return { ok: false, code: "error" };
-      return client.from("ranking_entries").select("user_id")
-        .eq("nickname_norm", checked.norm).maybeSingle()
-        .then(function (res) {
-          if (res && res.error) return { ok: false, code: "error" };
-          if (res && res.data && res.data.user_id !== user.id)
-            return { ok: false, code: "duplicate" };
-          var data = collect();
-          data.nickname = checked.name;
-          return client.from("ranking_entries").upsert(rankingRow(data))
-            .then(function (r) {
-              if (r && r.error) return {
-                ok: false,
-                code: isDuplicateError(r.error) ? "duplicate" : "error"
-              };
-              return { ok: true };
-            });
-        });
-    }).then(function (r) { return r; },
-            function () { return { ok: false, code: "error" }; });
+    return ensureGuestSession()
+      .then(function () {
+        if (!user) return { ok: false, code: "error" };
+        return client
+          .from("ranking_entries")
+          .select("user_id")
+          .eq("nickname_norm", checked.norm)
+          .maybeSingle()
+          .then(function (res) {
+            if (res && res.error) return { ok: false, code: "error" };
+            if (res && res.data && res.data.user_id !== user.id)
+              return { ok: false, code: "duplicate" };
+            var data = collect();
+            data.nickname = checked.name;
+            return client
+              .from("ranking_entries")
+              .upsert(rankingRow(data))
+              .then(function (r) {
+                if (r && r.error)
+                  return {
+                    ok: false,
+                    code: isDuplicateError(r.error) ? "duplicate" : "error",
+                  };
+                return { ok: true };
+              });
+          });
+      })
+      .then(
+        function (r) {
+          return r;
+        },
+        function () {
+          return { ok: false, code: "error" };
+        },
+      );
   }
   // 서버 랭킹 목록 (점수 있는 행만 상위 100명). 실패하면 null.
   function fetchRanking() {
     if (!configured()) return Promise.resolve(null);
-    return currentSessionUser().then(function () {
-      return client.from("ranking_entries")
-        .select("user_id,nickname,score,best")
-        .gt("score", 0)
-        .order("score", { ascending: false })
-        .limit(100)
-        .then(function (res) {
-          if (!res || res.error || !Array.isArray(res.data)) return null;
-          return res.data.map(function (row) {
-            var b = row.best || {};
-            return {
-              nickname: row.nickname,
-              score: Math.floor(Number(row.score) || 0),
-              level: Math.floor(Number(b.level) || 0),
-              kills: Math.floor(Number(b.kills) || 0),
-              timeSec: Math.floor(Number(b.timeSec) || 0),
-              bossKills: Math.floor(Number(b.bossKills) || 0),
-              dungeon: typeof b.dungeon === "string" ? b.dungeon : "",
-              job: typeof b.job === "string" ? b.job : "",
-              character: b.character || "",
-              legacy: b.legacy === true,
-              isMe: !!user && row.user_id === user.id
-            };
+    return currentSessionUser()
+      .then(function () {
+        return client
+          .from("ranking_entries")
+          .select("user_id,nickname,score,best")
+          .gt("score", 0)
+          .order("score", { ascending: false })
+          .limit(100)
+          .then(function (res) {
+            if (!res || res.error || !Array.isArray(res.data)) return null;
+            return res.data.map(function (row) {
+              var b = row.best || {};
+              return {
+                nickname: row.nickname,
+                score: Math.floor(Number(row.score) || 0),
+                level: Math.floor(Number(b.level) || 0),
+                kills: Math.floor(Number(b.kills) || 0),
+                timeSec: Math.floor(Number(b.timeSec) || 0),
+                bossKills: Math.floor(Number(b.bossKills) || 0),
+                dungeon: typeof b.dungeon === "string" ? b.dungeon : "",
+                job: typeof b.job === "string" ? b.job : "",
+                character: b.character || "",
+                legacy: b.legacy === true,
+                isMe: !!user && row.user_id === user.id,
+              };
+            });
           });
-        });
-    }).then(function (r) { return r; }, function () { return null; });
+      })
+      .then(
+        function (r) {
+          return r;
+        },
+        function () {
+          return null;
+        },
+      );
   }
   // 상위 100명 밖일 때 내 정확한 순위
   function fetchMyRank(score) {
     if (!configured()) return Promise.resolve(null);
-    return ensureClient().then(function (c) {
-      return c.from("ranking_entries")
-        .select("user_id", { count: "exact", head: true })
-        .gt("score", score)
-        .then(function (res) {
-          return res && !res.error && typeof res.count === "number"
-            ? res.count + 1 : null;
-        });
-    }).then(function (r) { return r; }, function () { return null; });
+    return ensureClient()
+      .then(function (c) {
+        return c
+          .from("ranking_entries")
+          .select("user_id", { count: "exact", head: true })
+          .gt("score", score)
+          .then(function (res) {
+            return res && !res.error && typeof res.count === "number"
+              ? res.count + 1
+              : null;
+          });
+      })
+      .then(
+        function (r) {
+          return r;
+        },
+        function () {
+          return null;
+        },
+      );
   }
   function pullAndMerge() {
     if (!client || !user) return;
-    client.from("player_saves").select("*")
-      .eq("user_id", user.id).maybeSingle()
-      .then(function (res) {
-        if (res && !res.error) applyRemote(res.data);
-        push(); // 합친 결과를 서버에도 반영
-      }, function () { /* 오프라인이면 기기 기록으로 계속 */ });
+    client
+      .from("player_saves")
+      .select("*")
+      .eq("user_id", user.id)
+      .maybeSingle()
+      .then(
+        function (res) {
+          if (res && !res.error) applyRemote(res.data);
+          push(); // 합친 결과를 서버에도 반영
+        },
+        function () {
+          /* 오프라인이면 기기 기록으로 계속 */
+        },
+      );
   }
   function init() {
     if (!configured()) return; // 키 없음 = 기기 기록만
-    ensureClient().then(function (c) {
-      c.auth.getSession().then(function (res) {
-        user = res && res.data && res.data.session
-          ? res.data.session.user : null;
-        if (user) pullAndMerge();
-      });
-      c.auth.onAuthStateChange(function (_event, session) {
-        var next = session ? session.user : null;
-        if (next && (!user || next.id !== user.id)) {
-          user = next;
-          pullAndMerge();
-        } else {
-          user = next;
-        }
-      });
-    }, function () { /* 라이브러리 실패 = 기기 기록으로 계속 */ });
+    ensureClient().then(
+      function (c) {
+        c.auth.getSession().then(function (res) {
+          user =
+            res && res.data && res.data.session ? res.data.session.user : null;
+          if (user) pullAndMerge();
+        });
+        c.auth.onAuthStateChange(function (_event, session) {
+          var next = session ? session.user : null;
+          if (next && (!user || next.id !== user.id)) {
+            user = next;
+            pullAndMerge();
+          } else {
+            user = next;
+          }
+        });
+      },
+      function () {
+        /* 라이브러리 실패 = 기기 기록으로 계속 */
+      },
+    );
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "hidden") push();
     });
@@ -2808,35 +3807,59 @@ var CloudSync = (function () {
   // "unconfigured" | "redirecting" | "error"
   function signIn(provider) {
     if (!configured()) return Promise.resolve("unconfigured");
-    return currentSessionUser().then(function () {
-      var redirectTo = window.location.origin + window.location.pathname;
-      function oauth() {
-        return client.auth.signInWithOAuth({
-          provider: provider, // "kakao" | "google"
-          options: { redirectTo: redirectTo }
-        }).then(function (res) {
-          return res && res.error ? "error" : "redirecting";
-        });
-      }
-      // 게스트로 등록한 닉네임·기록을 그대로 이어받기 위해 익명
-      // 계정에 카카오·구글을 연결한다. 연결이 안 되면(수동 연결 꺼짐,
-      // 이미 있는 계정 등) 일반 로그인으로 넘어가고 기록은 합쳐진다.
-      if (user && user.is_anonymous && client.auth.linkIdentity) {
-        return client.auth.linkIdentity({
-          provider: provider, options: { redirectTo: redirectTo }
-        }).then(function (res) {
-          return res && res.error ? oauth() : "redirecting";
-        }, oauth);
-      }
-      return oauth();
-    }).then(function (r) { return r; }, function () { return "error"; });
+    return currentSessionUser()
+      .then(function () {
+        var redirectTo = window.location.origin + window.location.pathname;
+        function oauth() {
+          return client.auth
+            .signInWithOAuth({
+              provider: provider, // "kakao" | "google"
+              options: { redirectTo: redirectTo },
+            })
+            .then(function (res) {
+              return res && res.error ? "error" : "redirecting";
+            });
+        }
+        // 게스트로 등록한 닉네임·기록을 그대로 이어받기 위해 익명
+        // 계정에 카카오·구글을 연결한다. 연결이 안 되면(수동 연결 꺼짐,
+        // 이미 있는 계정 등) 일반 로그인으로 넘어가고 기록은 합쳐진다.
+        if (user && user.is_anonymous && client.auth.linkIdentity) {
+          return client.auth
+            .linkIdentity({
+              provider: provider,
+              options: { redirectTo: redirectTo },
+            })
+            .then(function (res) {
+              return res && res.error ? oauth() : "redirecting";
+            }, oauth);
+        }
+        return oauth();
+      })
+      .then(
+        function (r) {
+          return r;
+        },
+        function () {
+          return "error";
+        },
+      );
   }
-  return { configured: configured, init: init, signIn: signIn,
-           schedule: schedule, push: push,
-           registerNickname: registerNickname,
-           fetchRanking: fetchRanking, fetchMyRank: fetchMyRank,
-           isLoggedIn: function () { return !!user && !user.is_anonymous; },
-           isGuest: function () { return !!user && !!user.is_anonymous; } };
+  return {
+    configured: configured,
+    init: init,
+    signIn: signIn,
+    schedule: schedule,
+    push: push,
+    registerNickname: registerNickname,
+    fetchRanking: fetchRanking,
+    fetchMyRank: fetchMyRank,
+    isLoggedIn: function () {
+      return !!user && !user.is_anonymous;
+    },
+    isGuest: function () {
+      return !!user && !!user.is_anonymous;
+    },
+  };
 })();
 CloudSync.init();
 
@@ -2868,7 +3891,9 @@ function startGame() {
   try {
     runIndex = parseInt(window.localStorage.getItem(RUN_STORAGE_KEY), 10) || 0;
     window.localStorage.setItem(RUN_STORAGE_KEY, String(runIndex + 1));
-  } catch (err) { /* storage unavailable: king every time */ }
+  } catch (err) {
+    /* storage unavailable: king every time */
+  }
   nextBossKind = runIndex % 2 === 0 ? "king" : "queen";
   recordsBefore = Records.load(); // 신기록 판정 기준
   recordsCommitted = false;
@@ -2880,9 +3905,12 @@ function startGame() {
   startOverlay.classList.add("hidden");
   jobOverlay.classList.add("hidden");
   dexOverlay.classList.add("hidden");
-  if (typeof shopOverlay !== "undefined" && shopOverlay) shopOverlay.classList.add("hidden");
-  if (typeof myOverlay !== "undefined" && myOverlay) myOverlay.classList.add("hidden");
-  if (typeof rankOverlay !== "undefined" && rankOverlay) rankOverlay.classList.add("hidden");
+  if (typeof shopOverlay !== "undefined" && shopOverlay)
+    shopOverlay.classList.add("hidden");
+  if (typeof myOverlay !== "undefined" && myOverlay)
+    myOverlay.classList.add("hidden");
+  if (typeof rankOverlay !== "undefined" && rankOverlay)
+    rankOverlay.classList.add("hidden");
   dungeonOverlay.classList.add("hidden");
   overOverlay.classList.add("hidden");
   levelOverlay.classList.add("hidden");
@@ -2892,8 +3920,14 @@ function startGame() {
   if (dungeonDef().signature) spawnMonster(dungeonDef().signature);
   else spawnMonster();
   spawnMonster();
-  addFloater(dungeonDef().name, W / 2, H * 0.24, 40, "#c4a6ff",
-             "WAVE 1 · " + jobDef().name + " — 3분 안에 보스 처치!");
+  addFloater(
+    dungeonDef().name,
+    W / 2,
+    H * 0.24,
+    40,
+    "#c4a6ff",
+    "WAVE 1 · " + jobDef().name + " — 3분 안에 보스 처치!",
+  );
   // 지난 판에서 레벨업 선택을 못 고르고 나왔으면 여기서 이어서 고른다
   if (pendingChoices > 0) openLevelChoice();
 }

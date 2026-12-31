@@ -4,7 +4,8 @@
 // 로딩 순서: index.html의 <script> 순서대로 실행되며 전역 변수를 공유한다.
 // ============================================================
 function inputVector() {
-  var x = 0, y = 0;
+  var x = 0,
+    y = 0;
   if (keys.left) x -= 1;
   if (keys.right) x += 1;
   if (keys.up) y -= 1;
@@ -31,24 +32,37 @@ function manualInputActive() {
 var autoHunt = false;
 var autoVec = { x: 0, y: 0 };
 var autoDesired = { x: 0, y: 0 };
-var autoThinkT = 0, autoSkillT = 0;
-var autoOrbitDir = 1, autoOrbitT = 0;
+var autoThinkT = 0,
+  autoSkillT = 0;
+var autoOrbitDir = 1,
+  autoOrbitT = 0;
 
 function setAutoHunt(on, announce) {
   autoHunt = !!on;
-  autoVec.x = 0; autoVec.y = 0;
-  autoDesired.x = 0; autoDesired.y = 0;
-  autoThinkT = 0; autoSkillT = 0.15;
+  autoVec.x = 0;
+  autoVec.y = 0;
+  autoDesired.x = 0;
+  autoDesired.y = 0;
+  autoThinkT = 0;
+  autoSkillT = 0.15;
   autoBtn.classList.toggle("on", autoHunt);
   autoBtn.setAttribute("aria-pressed", autoHunt ? "true" : "false");
-  autoBtn.setAttribute("aria-label", autoHunt ? "자동사냥 끄기" : "자동사냥 켜기");
+  autoBtn.setAttribute(
+    "aria-label",
+    autoHunt ? "자동사냥 끄기" : "자동사냥 켜기",
+  );
   joystickEl.classList.toggle("auto", autoHunt);
   if (!autoHunt && !joy.active) moveKnob(0, 0);
   if (announce) {
     playSfx(autoHunt ? "waveUp" : "blip");
     if (state === "playing" && hero) {
-      addFloater(autoHunt ? "자동사냥 ON" : "자동사냥 OFF",
-                 hero.x, hero.y - 118 * SF, 28, autoHunt ? pal().light : "#cfc8e8");
+      addFloater(
+        autoHunt ? "자동사냥 ON" : "자동사냥 OFF",
+        hero.x,
+        hero.y - 118 * SF,
+        28,
+        autoHunt ? pal().light : "#cfc8e8",
+      );
     }
   }
 }
@@ -81,16 +95,22 @@ function bossTelegraphThreat() {
 
 function projectileThreat() {
   // nearest incoming jelly blob whose path will pass close to the hero
-  var best = null, bestT = Infinity;
+  var best = null,
+    bestT = Infinity;
   enemyProjectiles.forEach(function (p) {
-    var rx = hero.x - p.x, ry = heroCenterY() - p.y;
+    var rx = hero.x - p.x,
+      ry = heroCenterY() - p.y;
     var vv = p.vx * p.vx + p.vy * p.vy;
     if (!vv) return;
     var t = (rx * p.vx + ry * p.vy) / vv; // time of closest approach
     if (t < 0 || t > 0.6) return;
-    var cx = p.x + p.vx * t, cy = p.y + p.vy * t;
+    var cx = p.x + p.vx * t,
+      cy = p.y + p.vy * t;
     var miss = dist(hero.x, heroCenterY(), cx, cy);
-    if (miss < 72 * SF && t < bestT) { bestT = t; best = { p: p, t: t, miss: miss }; }
+    if (miss < 72 * SF && t < bestT) {
+      bestT = t;
+      best = { p: p, t: t, miss: miss };
+    }
   });
   return best;
 }
@@ -102,11 +122,21 @@ function computeAutoDesired() {
   if (threat) {
     var ld = dist(hero.x, hero.y, threat.landX, threat.landY);
     if (ld < bossLandingRadius() + 48) {
-      var fx = hero.x - threat.landX, fy = hero.y - threat.landY;
-      if (ld < 8) { fx = hero.x - threat.x; fy = hero.y - threat.y; ld = Math.sqrt(fx * fx + fy * fy); }
-      if (ld < 8) { fx = hero.face; fy = 0.4; ld = Math.sqrt(fx * fx + fy * fy); }
+      var fx = hero.x - threat.landX,
+        fy = hero.y - threat.landY;
+      if (ld < 8) {
+        fx = hero.x - threat.x;
+        fy = hero.y - threat.y;
+        ld = Math.sqrt(fx * fx + fy * fy);
+      }
+      if (ld < 8) {
+        fx = hero.face;
+        fy = 0.4;
+        ld = Math.sqrt(fx * fx + fy * fy);
+      }
       // bias toward the middle so fleeing doesn't pin the hero to a wall
-      var cx = W / 2 - hero.x, cy = H * 0.55 - hero.y;
+      var cx = W / 2 - hero.x,
+        cy = H * 0.55 - hero.y;
       var cl = Math.sqrt(cx * cx + cy * cy) || 1;
       var vx = fx / ld + (cx / cl) * 0.35;
       var vy = fy / ld + (cy / cl) * 0.35;
@@ -117,13 +147,19 @@ function computeAutoDesired() {
   // 1b) sidestep an incoming jelly blob, perpendicular to its path
   var blob = projectileThreat();
   if (blob) {
-    var pvx = blob.p.vx, pvy = blob.p.vy;
+    var pvx = blob.p.vx,
+      pvy = blob.p.vy;
     var pl = Math.sqrt(pvx * pvx + pvy * pvy) || 1;
     // perpendicular, on the side the hero already is (shorter escape)
-    var side = ((hero.x - blob.p.x) * -pvy + (heroCenterY() - blob.p.y) * pvx) >= 0 ? 1 : -1;
-    var dx2 = (-pvy / pl) * side, dy2 = (pvx / pl) * side;
+    var side =
+      (hero.x - blob.p.x) * -pvy + (heroCenterY() - blob.p.y) * pvx >= 0
+        ? 1
+        : -1;
+    var dx2 = (-pvy / pl) * side,
+      dy2 = (pvx / pl) * side;
     // bias toward the middle so dodging doesn't pin the hero to a wall
-    var ccx = W / 2 - hero.x, ccy = H * 0.55 - hero.y;
+    var ccx = W / 2 - hero.x,
+      ccy = H * 0.55 - hero.y;
     var ccl2 = Math.sqrt(ccx * ccx + ccy * ccy) || 1;
     var vx2 = dx2 + (ccx / ccl2) * 0.3;
     var vy2 = dy2 + (ccy / ccl2) * 0.3;
@@ -132,35 +168,59 @@ function computeAutoDesired() {
   }
   // 2) nothing to hunt: grab the nearest pickup, else drift to the middle
   if (!alive.length && pickups.length) {
-    var pkBest = null, pkD = Infinity;
+    var pkBest = null,
+      pkD = Infinity;
     pickups.forEach(function (pk) {
       var pd = dist(hero.x, hero.y, pk.x, pk.y);
-      if (pd < pkD) { pkD = pd; pkBest = pk; }
+      if (pd < pkD) {
+        pkD = pd;
+        pkBest = pk;
+      }
     });
     if (pkBest && pkD > 30) {
-      return { x: (pkBest.x - hero.x) / pkD * 0.9, y: (pkBest.y - hero.y) / pkD * 0.9 };
+      return {
+        x: ((pkBest.x - hero.x) / pkD) * 0.9,
+        y: ((pkBest.y - hero.y) / pkD) * 0.9,
+      };
     }
   }
   if (!alive.length) {
-    var dx = W / 2 - hero.x, dy = H * 0.55 - hero.y;
+    var dx = W / 2 - hero.x,
+      dy = H * 0.55 - hero.y;
     var d = Math.sqrt(dx * dx + dy * dy);
     if (d < 46) return { x: 0, y: 0 };
     return { x: (dx / d) * 0.7, y: (dy / d) * 0.7 };
   }
   // nearest monster (feet distance, matching movement)
-  var nearest = null, nd = Infinity;
+  var nearest = null,
+    nd = Infinity;
   alive.forEach(function (m) {
     var md = dist(hero.x, hero.y, m.x, m.y);
-    if (md < nd) { nd = md; nearest = m; }
+    if (md < nd) {
+      nd = md;
+      nearest = m;
+    }
   });
-  var mx = 0, my = 0, closeCount = 0;
+  var mx = 0,
+    my = 0,
+    closeCount = 0;
   // 3) repulsion: back away from anything crowding in, hardest up close
   alive.forEach(function (m) {
-    var dx = hero.x - m.x, dy = hero.y - m.y;
+    var dx = hero.x - m.x,
+      dy = hero.y - m.y;
     var d = Math.sqrt(dx * dx + dy * dy) || 1;
-    var danger = (m.isBoss ? 198 : (m.type === "tank" || m.type === "ugg") ? 168
-                  : (m.type === "fast" || m.type === "flip") ? 164
-                  : m.type === "heel" ? 176 : m.type === "spit" ? 128 : 152) * SF;
+    var danger =
+      (m.isBoss
+        ? 198
+        : m.type === "tank" || m.type === "ugg"
+          ? 168
+          : m.type === "fast" || m.type === "flip"
+            ? 164
+            : m.type === "heel"
+              ? 176
+              : m.type === "spit"
+                ? 128
+                : 152) * SF;
     if (d < danger) {
       closeCount += 1;
       var w = 1 - d / danger;
@@ -173,9 +233,22 @@ function computeAutoDesired() {
   var rx = (hero.x - nearest.x) / (nd || 1); // away from the nearest
   var ry = (hero.y - nearest.y) / (nd || 1);
   // 직업별 거리 감각: 전사는 붙고, 궁수·마법사는 멀리서, 폭탄술사는 중간
-  var jobDist = currentJob === "warrior" ? 92 : currentJob === "archer" ? 152
-              : currentJob === "mage" ? 142 : 128;
-  var desired = (nearest.isBoss ? 136 : (nearest.type === "tank" || nearest.type === "ugg") ? Math.max(jobDist, 128) : nearest.type === "spit" ? 104 : jobDist) * SF;
+  var jobDist =
+    currentJob === "warrior"
+      ? 92
+      : currentJob === "archer"
+        ? 152
+        : currentJob === "mage"
+          ? 142
+          : 128;
+  var desired =
+    (nearest.isBoss
+      ? 136
+      : nearest.type === "tank" || nearest.type === "ugg"
+        ? Math.max(jobDist, 128)
+        : nearest.type === "spit"
+          ? 104
+          : jobDist) * SF;
   if (nd > desired + 24) {
     mx += -rx * 1.05;
     my += -ry * 1.05;
@@ -193,7 +266,8 @@ function computeAutoDesired() {
   if (hero.y < 214) my += ((214 - hero.y) / 92) * 1.3;
   if (hero.y > H - 120) my -= ((hero.y - (H - 120)) / 92) * 1.3;
   if (closeCount >= 3) {
-    var ccx = W / 2 - hero.x, ccy = H * 0.55 - hero.y;
+    var ccx = W / 2 - hero.x,
+      ccy = H * 0.55 - hero.y;
     var ccl = Math.sqrt(ccx * ccx + ccy * ccy) || 1;
     mx += (ccx / ccl) * 0.35;
     my += (ccy / ccl) * 0.35;
@@ -221,9 +295,14 @@ function updateAutoMovement(dt) {
   var k = Math.min(1, dt * 6.5); // steering lag on top of the think beat
   autoVec.x += (autoDesired.x - autoVec.x) * k;
   autoVec.y += (autoDesired.y - autoVec.y) * k;
-  if (autoDesired.x === 0 && autoDesired.y === 0 &&
-      Math.abs(autoVec.x) < 0.02 && Math.abs(autoVec.y) < 0.02) {
-    autoVec.x = 0; autoVec.y = 0;
+  if (
+    autoDesired.x === 0 &&
+    autoDesired.y === 0 &&
+    Math.abs(autoVec.x) < 0.02 &&
+    Math.abs(autoVec.y) < 0.02
+  ) {
+    autoVec.x = 0;
+    autoVec.y = 0;
   }
 }
 
@@ -249,24 +328,37 @@ function updateAutoSkills(dt) {
   if (cooldowns.spin <= 0) {
     var spinRadius = Math.min(320, Math.max(150, W * 0.42));
     var inSpin = 0;
-    var fanBase = Math.atan2(monCenterY(nearest) - heroCenterY(), nearest.x - hero.x);
+    var fanBase = Math.atan2(
+      monCenterY(nearest) - heroCenterY(),
+      nearest.x - hero.x,
+    );
     alive.forEach(function (m) {
       var sd = dist(hero.x, heroCenterY(), m.x, monCenterY(m));
       if (currentJob === "archer") {
-        var sdiff = Math.atan2(monCenterY(m) - heroCenterY(), m.x - hero.x) - fanBase;
+        var sdiff =
+          Math.atan2(monCenterY(m) - heroCenterY(), m.x - hero.x) - fanBase;
         while (sdiff > Math.PI) sdiff -= Math.PI * 2;
         while (sdiff < -Math.PI) sdiff += Math.PI * 2;
-        if (sd <= spinRadius * 1.05 && (Math.abs(sdiff) <= 0.9 || sd < 80 * SF)) inSpin += 1;
+        if (sd <= spinRadius * 1.05 && (Math.abs(sdiff) <= 0.9 || sd < 80 * SF))
+          inSpin += 1;
       } else if (sd <= spinRadius * 0.82) inSpin += 1;
     });
-    var bossClose = bossAlive() &&
+    var bossClose =
+      bossAlive() &&
       dist(hero.x, heroCenterY(), bossRef.x, monCenterY(bossRef)) <= 178;
-    if (inSpin >= 3 || bossClose) { castSkill("spin"); return; }
+    if (inSpin >= 3 || bossClose) {
+      castSkill("spin");
+      return;
+    }
   }
   // inside a locked landing ring, running beats casting (a cast would
   // slow the hero to a crawl); spin above is exempt, it has i-frames
   var threat = bossTelegraphThreat();
-  if (threat && dist(hero.x, hero.y, threat.landX, threat.landY) < bossLandingRadius() + 34) return;
+  if (
+    threat &&
+    dist(hero.x, hero.y, threat.landX, threat.landY) < bossLandingRadius() + 34
+  )
+    return;
   // same for a jelly blob about to land: keep moving, don't start a cast
   var blob = projectileThreat();
   if (blob && blob.t < 0.42 && hero.invuln <= 0) return;
@@ -282,18 +374,25 @@ function updateAutoSkills(dt) {
     });
     var lowHp = hero.hp <= TOUCH_DAMAGE * 2;
     var defensePanic =
-      currentJob === "warrior" ? (closeCount >= 2 || nd < 92 * SF)
-      : currentJob === "archer" ? (closeCount >= 2 || nd < 82 * SF)
-      : currentJob === "mage" ? (closeCount >= 2 || nd < 88 * SF ||
-                                 (lowHp && nd < 136 * SF))
-      : (closeCount >= 2 || nd < 98 * SF);
-    if (defensePanic) { castSkill("lime"); return; }
+      currentJob === "warrior"
+        ? closeCount >= 2 || nd < 92 * SF
+        : currentJob === "archer"
+          ? closeCount >= 2 || nd < 82 * SF
+          : currentJob === "mage"
+            ? closeCount >= 2 || nd < 88 * SF || (lowHp && nd < 136 * SF)
+            : closeCount >= 2 || nd < 98 * SF;
+    if (defensePanic) {
+      castSkill("lime");
+      return;
+    }
   }
   // close-range skills when the nearest is in reach (kick first: the
   // slipper throw knocks the monster back and buys kiting room; its
   // range check below already uses the longer throw reach)
-  if (cooldowns.kick <= 0 &&
-      nd <= (SKILLS.kick.range * SF + 26 + targetBonus(nearest)) * 0.96) {
+  if (
+    cooldowns.kick <= 0 &&
+    nd <= (SKILLS.kick.range * SF + 26 + targetBonus(nearest)) * 0.96
+  ) {
     castSkill("kick");
     return;
   }
@@ -306,10 +405,16 @@ function updateAutoSkills(dt) {
   // point-blank with melee on cooldown: keep kiting instead of starting
   // a slow cast that a touch would interrupt
   if (nd < 84 && hero.invuln <= 0) return;
-  var jobAutoRange = currentJob === "archer"
-    ? jobBalance().skill.range * archerRangeMul() * SF + 40 : 470;
-  if (cooldowns.job <= 0 && currentJob !== "warrior" && nd <= jobAutoRange &&
-      (alive.length >= 3 || bossAlive())) {
+  var jobAutoRange =
+    currentJob === "archer"
+      ? jobBalance().skill.range * archerRangeMul() * SF + 40
+      : 470;
+  if (
+    cooldowns.job <= 0 &&
+    currentJob !== "warrior" &&
+    nd <= jobAutoRange &&
+    (alive.length >= 3 || bossAlive())
+  ) {
     castSkill("job");
     return;
   }
@@ -319,15 +424,23 @@ function updateAutoSkills(dt) {
     castSkill("star");
     return;
   }
-  if (cooldowns.star <= 0 && currentJob === "bomber" && nd <= 245 &&
-      (alive.length >= 2 || bossAlive())) {
+  if (
+    cooldowns.star <= 0 &&
+    currentJob === "bomber" &&
+    nd <= 245 &&
+    (alive.length >= 2 || bossAlive())
+  ) {
     castSkill("star");
     return;
   }
   // 별 마법(궁수 난사·마법사 별)은 사거리 안에서 쓴다.
   // 4번 방어 스킬은 위 패닉 조건에서만 나가고 공격처럼 쓰지 않는다.
-  if (nd <= 372 && currentJob !== "warrior" && currentJob !== "bomber" &&
-      cooldowns.star <= 0) {
+  if (
+    nd <= 372 &&
+    currentJob !== "warrior" &&
+    currentJob !== "bomber" &&
+    cooldowns.star <= 0
+  ) {
     castSkill("star");
   }
 }
@@ -336,20 +449,29 @@ function fireSpitBlob(m) {
   // aim at where the hero is now (no homing: sidestepping dodges it)
   var sx = m.x + m.face * 30 * SF;
   var sy = monCenterY(m) - 2 * SF;
-  var tx = hero.x, ty = heroCenterY();
-  var dx = tx - sx, dy = ty - sy;
+  var tx = hero.x,
+    ty = heroCenterY();
+  var dx = tx - sx,
+    dy = ty - sy;
   var len = Math.sqrt(dx * dx + dy * dy) || 1;
   enemyProjectiles.push({
-    x: sx, y: sy,
+    x: sx,
+    y: sy,
     vx: (dx / len) * SPIT_PROJ_SPEED * (dungeonDef().speedMul || 1),
     vy: (dy / len) * SPIT_PROJ_SPEED * (dungeonDef().speedMul || 1),
-    life: 0, trailT: 0, source: m
+    life: 0,
+    trailT: 0,
+    source: m,
   });
   playSfx("spitShoot");
 }
 
-var BOSS_CROUCH_T = 0.75, BOSS_LEAP_T = 0.62, BOSS_LAND_T = 0.6;
-function bossLandingRadius() { return 92 * SF; }
+var BOSS_CROUCH_T = 0.75,
+  BOSS_LEAP_T = 0.62,
+  BOSS_LAND_T = 0.6;
+function bossLandingRadius() {
+  return 92 * SF;
+}
 
 function fireQueenBlobs(m) {
   // three pink blobs in a spread toward the hero (no homing: sidestep
@@ -359,11 +481,17 @@ function fireQueenBlobs(m) {
   var base = Math.atan2(heroCenterY() - sy, hero.x - sx);
   [-0.24, 0, 0.24].forEach(function (off, i) {
     var a = base + off;
-    var sp = QUEEN_BLOB_SPEED * (dungeonDef().speedMul || 1) * (i === 1 ? 1.06 : 0.96);
+    var sp =
+      QUEEN_BLOB_SPEED * (dungeonDef().speedMul || 1) * (i === 1 ? 1.06 : 0.96);
     enemyProjectiles.push({
-      x: sx, y: sy,
-      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-      life: 0, trailT: 0, source: m, queen: true
+      x: sx,
+      y: sy,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp,
+      life: 0,
+      trailT: 0,
+      source: m,
+      queen: true,
     });
   });
   playSfx("queenThrow");
@@ -374,14 +502,26 @@ function queenSummon(m) {
   var room = cap - aliveMonsters().length;
   var count = Math.min(room, Math.random() < 0.5 ? 2 : 3);
   if (count <= 0) return;
-  var spots = [[-78, 26], [78, 26], [0, 64]];
+  var spots = [
+    [-78, 26],
+    [78, 26],
+    [0, 64],
+  ];
   for (var i = 0; i < count; i++) {
     var type = i === 1 ? "spit" : "normal"; // one pink spitter among the small ones
-    if (type === "spit" &&
-        aliveMonsters().filter(function (o) { return o.type === "spit"; }).length >= SPITTER_CAP) {
+    if (
+      type === "spit" &&
+      aliveMonsters().filter(function (o) {
+        return o.type === "spit";
+      }).length >= SPITTER_CAP
+    ) {
       type = "normal";
     }
-    var minion = createMonster(type, m.x + spots[i][0] * SF, m.y + spots[i][1] * SF);
+    var minion = createMonster(
+      type,
+      m.x + spots[i][0] * SF,
+      m.y + spots[i][1] * SF,
+    );
     clampToArena(minion);
     ringFx(minion.x, minion.y - 6, "rgba(255,158,199,.95)");
   }
@@ -406,10 +546,20 @@ function dragonFire(m) {
   for (var i = 0; i < 26; i++) {
     var a = ang + rand(-0.42, 0.42);
     var sp = rand(240, 430) * SF;
-    addParticle({ type: "dot", x: m.x + m.face * 34 * SF, y: monCenterY(m),
-      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-      size: rand(5, 11), rot: 0, vr: 0, life: 0, maxLife: rand(0.35, 0.6),
-      color: ["#ff7a1a", "#ffb703", "#ff4d6d", "#fff3b0"][i % 4], grav: 0 });
+    addParticle({
+      type: "dot",
+      x: m.x + m.face * 34 * SF,
+      y: monCenterY(m),
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp,
+      size: rand(5, 11),
+      rot: 0,
+      vr: 0,
+      life: 0,
+      maxLife: rand(0.35, 0.6),
+      color: ["#ff7a1a", "#ffb703", "#ff4d6d", "#fff3b0"][i % 4],
+      grav: 0,
+    });
   }
   playSfx("bossLeap");
   var d = dist(hero.x, heroCenterY(), m.x, monCenterY(m));
@@ -420,14 +570,21 @@ function dragonFire(m) {
   if (d <= 300 * SF && Math.abs(diff) <= 0.46) heroTakeDamage(m, true);
 }
 function pirateCannon(m) {
-  var sx = m.x + m.face * 52 * SF, sy = monCenterY(m) + 6 * SF;
+  var sx = m.x + m.face * 52 * SF,
+    sy = monCenterY(m) + 6 * SF;
   var base = Math.atan2(heroCenterY() - sy, hero.x - sx);
   [-0.16, 0, 0.16].forEach(function (off) {
     var a = base + off;
-    enemyProjectiles.push({ x: sx, y: sy,
+    enemyProjectiles.push({
+      x: sx,
+      y: sy,
       vx: Math.cos(a) * 300 * (dungeonDef().speedMul || 1),
       vy: Math.sin(a) * 300 * (dungeonDef().speedMul || 1),
-      life: 0, trailT: 0, source: m, cannon: true });
+      life: 0,
+      trailT: 0,
+      source: m,
+      cannon: true,
+    });
   });
   ringFx(sx, sy, "rgba(255,210,62,.95)");
   playSfx("bossLand");
@@ -437,9 +594,17 @@ function zombiekingSummon(m) {
   var room = cap - aliveMonsters().length;
   var count = Math.min(room, 3);
   if (count <= 0) return;
-  var spots = [[-84, 30], [84, 30], [0, 70]];
+  var spots = [
+    [-84, 30],
+    [84, 30],
+    [0, 70],
+  ];
   for (var i = 0; i < count; i++) {
-    var minion = createMonster("zombie", m.x + spots[i][0] * SF, m.y + spots[i][1] * SF);
+    var minion = createMonster(
+      "zombie",
+      m.x + spots[i][0] * SF,
+      m.y + spots[i][1] * SF,
+    );
     clampToArena(minion);
     ringFx(minion.x, minion.y - 6, "rgba(132,204,22,.95)");
   }
@@ -450,7 +615,10 @@ function updatePatternBoss(m, dt) {
   // 용/해적/좀비왕 공통: 다가오다 멈춰서 패턴 예고 -> 발동
   m.modeT += dt;
   if (m.mode === "entrance") {
-    if (m.modeT >= 1.15) { m.mode = "chase"; m.modeT = 0; }
+    if (m.modeT >= 1.15) {
+      m.mode = "chase";
+      m.modeT = 0;
+    }
     return;
   }
   if (m.mode === "pattern") {
@@ -465,12 +633,16 @@ function updatePatternBoss(m, dt) {
       else zombiekingSummon(m);
     }
     if (m.modeT >= 1.15) {
-      m.mode = "chase"; m.modeT = 0;
-      m.patternCd = dungeonAttackCd(m.bossKind === "zombieking" ? rand(8, 10) : rand(3.6, 4.6));
+      m.mode = "chase";
+      m.modeT = 0;
+      m.patternCd = dungeonAttackCd(
+        m.bossKind === "zombieking" ? rand(8, 10) : rand(3.6, 4.6),
+      );
     }
     return;
   }
-  var dx = hero.x - m.x, dy = hero.y - m.y;
+  var dx = hero.x - m.x,
+    dy = hero.y - m.y;
   var d = Math.sqrt(dx * dx + dy * dy) || 1;
   m.face = dx >= 0 ? 1 : -1;
   if (m.stun <= 0 && m.pauseT <= 0) {
@@ -489,14 +661,19 @@ function updatePatternBoss(m, dt) {
   }
   m.patternCd -= dt;
   if (m.patternCd <= 0 && d < 460 * SF) {
-    m.mode = "pattern"; m.modeT = 0; m.patternFired = false;
+    m.mode = "pattern";
+    m.modeT = 0;
+    m.patternFired = false;
     m.fireAng = Math.atan2(heroCenterY() - monCenterY(m), hero.x - m.x);
   }
 }
 function updateQueen(m, dt) {
   m.modeT += dt;
   if (m.mode === "entrance") {
-    if (m.modeT >= 1.15) { m.mode = "chase"; m.modeT = 0; }
+    if (m.modeT >= 1.15) {
+      m.mode = "chase";
+      m.modeT = 0;
+    }
     return;
   }
   if (m.mode === "throw") {
@@ -526,7 +703,8 @@ function updateQueen(m, dt) {
     return;
   }
   // chase: hop toward the hero but keep a mid distance, strafing slowly
-  var dx = hero.x - m.x, dy = hero.y - m.y;
+  var dx = hero.x - m.x,
+    dy = hero.y - m.y;
   var d = Math.sqrt(dx * dx + dy * dy) || 1;
   m.face = dx >= 0 ? 1 : -1;
   if (m.stun <= 0 && m.pauseT <= 0) {
@@ -568,12 +746,17 @@ function updateQueen(m, dt) {
 function updateKingSlipper(m, dt) {
   m.modeT += dt;
   if (m.mode === "entrance") {
-    if (m.modeT >= 1.15) { m.mode = "chase"; m.modeT = 0; m.jumpCd = dungeonAttackCd(2.4); }
+    if (m.modeT >= 1.15) {
+      m.mode = "chase";
+      m.modeT = 0;
+      m.jumpCd = dungeonAttackCd(2.4);
+    }
     return;
   }
   if (m.mode === "chase") {
     if (m.stun <= 0 && m.pauseT <= 0) {
-      var dx = hero.x - m.x, dy = hero.y - m.y;
+      var dx = hero.x - m.x,
+        dy = hero.y - m.y;
       var d = Math.sqrt(dx * dx + dy * dy) || 1;
       if (d > 81 * SF) {
         m.x += (dx / d) * m.speed * 1.18 * dt;
@@ -585,36 +768,53 @@ function updateKingSlipper(m, dt) {
     m.jumpCd -= dt;
     if (m.jumpCd <= 0) {
       if (m.patternKind === "spin") {
-        m.mode = "spinPrep"; m.modeT = 0; m.landLocked = false;
-        var sd = Math.sqrt((hero.x - m.x) * (hero.x - m.x) +
-                           (hero.y - m.y) * (hero.y - m.y)) || 1;
-        m.dashDx = (hero.x - m.x) / sd; m.dashDy = (hero.y - m.y) / sd;
+        m.mode = "spinPrep";
+        m.modeT = 0;
+        m.landLocked = false;
+        var sd =
+          Math.sqrt(
+            (hero.x - m.x) * (hero.x - m.x) + (hero.y - m.y) * (hero.y - m.y),
+          ) || 1;
+        m.dashDx = (hero.x - m.x) / sd;
+        m.dashDy = (hero.y - m.y) / sd;
       } else {
-        m.mode = "crouch"; m.modeT = 0; m.landLocked = false;
-        m.landX = hero.x; m.landY = hero.y;
+        m.mode = "crouch";
+        m.modeT = 0;
+        m.landLocked = false;
+        m.landX = hero.x;
+        m.landY = hero.y;
       }
     }
     return;
   }
   if (m.mode === "crouch") {
     // 내려찍기 예고: 착지 링이 잠깐 따라오다 고정된다 (피할 시간 보장)
-    if (m.modeT < 0.32) { m.landX = hero.x; m.landY = hero.y; }
-    else m.landLocked = true;
+    if (m.modeT < 0.32) {
+      m.landX = hero.x;
+      m.landY = hero.y;
+    } else m.landLocked = true;
     m.face = hero.x >= m.x ? 1 : -1;
     if (m.modeT >= 0.85) {
-      m.mode = "leap"; m.modeT = 0;
+      m.mode = "leap";
+      m.modeT = 0;
       playSfx("bossLeap");
-      m.fromX = m.x; m.fromY = m.y; m.kx = 0; m.ky = 0;
-      var lx = m.landX - m.x, ly = m.landY - m.y;
+      m.fromX = m.x;
+      m.fromY = m.y;
+      m.kx = 0;
+      m.ky = 0;
+      var lx = m.landX - m.x,
+        ly = m.landY - m.y;
       var ld = Math.sqrt(lx * lx + ly * ly);
       var maxLeap = 330 * SF;
       if (ld > maxLeap) {
         m.landX = m.x + (lx / ld) * maxLeap;
         m.landY = m.y + (ly / ld) * maxLeap;
       }
-      m.landX = Math.max(Math.min(W * 0.30, 84),
-                         Math.min(W - Math.min(W * 0.30, 84), m.landX));
-      m.landY = Math.max(Math.min(H * 0.30, 188), Math.min(H - 40, m.landY));
+      m.landX = Math.max(
+        Math.min(W * 0.3, 84),
+        Math.min(W - Math.min(W * 0.3, 84), m.landX),
+      );
+      m.landY = Math.max(Math.min(H * 0.3, 188), Math.min(H - 40, m.landY));
     }
     return;
   }
@@ -626,8 +826,11 @@ function updateKingSlipper(m, dt) {
     m.airH = Math.sin(t * Math.PI) * 175 * SF; // 높이 점프
     m.face = m.landX >= m.fromX ? 1 : -1;
     if (t >= 1) {
-      m.mode = "land"; m.modeT = 0; m.airH = 0;
-      m.x = m.landX; m.y = m.landY;
+      m.mode = "land";
+      m.modeT = 0;
+      m.airH = 0;
+      m.x = m.landX;
+      m.y = m.landY;
       playSfx("bossLand");
       shockwaveFx(m.x, m.y - 2, bossLandingRadius() + 14 * SF);
       ringFx(m.x, m.y - 2, "rgba(255,210,62,.95)");
@@ -641,22 +844,28 @@ function updateKingSlipper(m, dt) {
   }
   if (m.mode === "land") {
     if (m.modeT >= 0.65) {
-      m.mode = "chase"; m.modeT = 0;
-      m.patternKind = "spin"; m.jumpCd = dungeonAttackCd(rand(2.0, 2.6));
+      m.mode = "chase";
+      m.modeT = 0;
+      m.patternKind = "spin";
+      m.jumpCd = dungeonAttackCd(rand(2.0, 2.6));
     }
     return;
   }
   if (m.mode === "spinPrep") {
     // 회전 돌진 예고: 방향이 잠깐 따라오다 고정된다
     if (m.modeT < 0.3) {
-      var pd = Math.sqrt((hero.x - m.x) * (hero.x - m.x) +
-                         (hero.y - m.y) * (hero.y - m.y)) || 1;
-      m.dashDx = (hero.x - m.x) / pd; m.dashDy = (hero.y - m.y) / pd;
+      var pd =
+        Math.sqrt(
+          (hero.x - m.x) * (hero.x - m.x) + (hero.y - m.y) * (hero.y - m.y),
+        ) || 1;
+      m.dashDx = (hero.x - m.x) / pd;
+      m.dashDy = (hero.y - m.y) / pd;
     } else m.landLocked = true;
     m.face = m.dashDx >= 0 ? 1 : -1;
     m.spinRot += dt * 6;
     if (m.modeT >= 0.6) {
-      m.mode = "spin"; m.modeT = 0;
+      m.mode = "spin";
+      m.modeT = 0;
       playSfx("bossLeap");
     }
     return;
@@ -667,24 +876,40 @@ function updateKingSlipper(m, dt) {
     m.y += m.dashDy * 315 * SF * (dungeonDef().speedMul || 1) * dt;
     m.face = m.dashDx >= 0 ? 1 : -1;
     if (m.modeT >= 0.85) {
-      m.mode = "chase"; m.modeT = 0; m.spinRot = 0;
-      m.patternKind = "slam"; m.jumpCd = dungeonAttackCd(rand(2.4, 3.0));
+      m.mode = "chase";
+      m.modeT = 0;
+      m.spinRot = 0;
+      m.patternKind = "slam";
+      m.jumpCd = dungeonAttackCd(rand(2.4, 3.0));
     }
   }
 }
 
 function updateBoss(m, dt) {
-  if (m.bossKind === "queen") { updateQueen(m, dt); return; }
-  if (m.bossKind === "kingslipper") { updateKingSlipper(m, dt); return; }
-  if (m.bossKind !== "king") { updatePatternBoss(m, dt); return; }
+  if (m.bossKind === "queen") {
+    updateQueen(m, dt);
+    return;
+  }
+  if (m.bossKind === "kingslipper") {
+    updateKingSlipper(m, dt);
+    return;
+  }
+  if (m.bossKind !== "king") {
+    updatePatternBoss(m, dt);
+    return;
+  }
   m.modeT += dt;
   if (m.mode === "entrance") {
-    if (m.modeT >= 1.15) { m.mode = "chase"; m.modeT = 0; }
+    if (m.modeT >= 1.15) {
+      m.mode = "chase";
+      m.modeT = 0;
+    }
     return;
   }
   if (m.mode === "chase") {
     if (m.stun <= 0 && m.pauseT <= 0) {
-      var dx = hero.x - m.x, dy = hero.y - m.y;
+      var dx = hero.x - m.x,
+        dy = hero.y - m.y;
       var d = Math.sqrt(dx * dx + dy * dy) || 1;
       if (d > 75 * SF) {
         m.x += (dx / d) * m.speed * dt;
@@ -719,18 +944,22 @@ function updateBoss(m, dt) {
       playSfx("bossLeap");
       m.fromX = m.x;
       m.fromY = m.y;
-      m.kx = 0; m.ky = 0;
+      m.kx = 0;
+      m.ky = 0;
       // cap leap distance so the boss doesn't teleport across the arena
-      var lx = m.landX - m.x, ly = m.landY - m.y;
+      var lx = m.landX - m.x,
+        ly = m.landY - m.y;
       var ld = Math.sqrt(lx * lx + ly * ly);
       var maxLeap = 300 * SF;
       if (ld > maxLeap) {
         m.landX = m.x + (lx / ld) * maxLeap;
         m.landY = m.y + (ly / ld) * maxLeap;
       }
-      m.landX = Math.max(Math.min(W * 0.30, 84),
-                         Math.min(W - Math.min(W * 0.30, 84), m.landX));
-      m.landY = Math.max(Math.min(H * 0.30, 188), Math.min(H - 40, m.landY));
+      m.landX = Math.max(
+        Math.min(W * 0.3, 84),
+        Math.min(W - Math.min(W * 0.3, 84), m.landX),
+      );
+      m.landY = Math.max(Math.min(H * 0.3, 188), Math.min(H - 40, m.landY));
     }
     return;
   }
@@ -783,8 +1012,11 @@ function update(dt) {
       m.hopT += dt * 5;
       if (m.dying > 0) {
         m.dying -= dt;
-        var burstAt = monDef(m).deathSeq ? (m.dyingTotal || 1.2) * 0.22
-                     : m.isBoss ? 0.55 : 0.45;
+        var burstAt = monDef(m).deathSeq
+          ? (m.dyingTotal || 1.2) * 0.22
+          : m.isBoss
+            ? 0.55
+            : 0.45;
         if (m.dying <= burstAt && !m.burstDone) {
           m.burstDone = true;
           jellyBurst(m.x, monCenterY(m), monDef(m).burst);
@@ -793,14 +1025,18 @@ function update(dt) {
         if (m.dying <= 0) m.dead = true;
       }
     });
-    monsters = monsters.filter(function (m) { return !m.dead; });
+    monsters = monsters.filter(function (m) {
+      return !m.dead;
+    });
     endingT -= dt;
     if (endingT <= 0) showResult();
     return;
   }
   if (state !== "playing") {
     hero.idleT += dt;
-    monsters.forEach(function (m) { m.hopT += dt * 5; });
+    monsters.forEach(function (m) {
+      m.hopT += dt * 5;
+    });
     return;
   }
 
@@ -817,14 +1053,24 @@ function update(dt) {
     wave = newWave;
     spawnTimer = Math.min(spawnTimer, 0.4);
     if (endless) {
-      addFloater("WAVE " + wave, W / 2, H * 0.24, 36, "#c4a6ff",
-                 currentDungeon === "shoe" ? "슬리퍼들이 조금씩 강해지고 있어!"
-                                  : "젤리가 조금씩 강해지고 있어!");
+      addFloater(
+        "WAVE " + wave,
+        W / 2,
+        H * 0.24,
+        36,
+        "#c4a6ff",
+        currentDungeon === "shoe"
+          ? "슬리퍼들이 조금씩 강해지고 있어!"
+          : "젤리가 조금씩 강해지고 있어!",
+      );
       playSfx("waveUp");
     }
   }
   // 약 30초마다 작은 이벤트
-  while (eventIndex < BALANCE.events.length && elapsed >= BALANCE.events[eventIndex].at) {
+  while (
+    eventIndex < BALANCE.events.length &&
+    elapsed >= BALANCE.events[eventIndex].at
+  ) {
     fireEvent(BALANCE.events[eventIndex]);
     eventIndex += 1;
   }
@@ -832,16 +1078,32 @@ function update(dt) {
     // 무한 구간: 이벤트가 돌아가며 반복되고, 보스가 주기적으로 재등장
     if (elapsed >= nextEndlessEventAt) {
       var cycle = [
-        { kind: "rush", title: "젤리 러시!", sub: "빠른 젤리가 한쪽에서 몰려와!" },
-        { kind: "ring", title: "포위 링!", sub: "젤리가 빙 둘러쌌어. 한쪽을 뚫어!" },
-        { kind: "drop", title: "아이템 드롭!", sub: "하트와 코인 주머니, 폭탄이 떨어졌어!" },
-        { kind: "ringRush", title: "대포위!", sub: "한 번 더 몰려와. 뚫어내!" }
+        {
+          kind: "rush",
+          title: "젤리 러시!",
+          sub: "빠른 젤리가 한쪽에서 몰려와!",
+        },
+        {
+          kind: "ring",
+          title: "포위 링!",
+          sub: "젤리가 빙 둘러쌌어. 한쪽을 뚫어!",
+        },
+        {
+          kind: "drop",
+          title: "아이템 드롭!",
+          sub: "하트와 코인 주머니, 폭탄이 떨어졌어!",
+        },
+        { kind: "ringRush", title: "대포위!", sub: "한 번 더 몰려와. 뚫어내!" },
       ];
       fireEvent(cycle[endlessEventCycle % cycle.length]);
       endlessEventCycle += 1;
       nextEndlessEventAt = elapsed + BALANCE.endlessEventEvery;
     }
-    if (!bossAlive() && !(bossRef && bossRef.dying > 0) && elapsed >= nextBossAt) {
+    if (
+      !bossAlive() &&
+      !(bossRef && bossRef.dying > 0) &&
+      elapsed >= nextBossAt
+    ) {
       spawnBoss();
     }
   } else if (!bossSpawned && elapsed >= BALANCE.bossAt) {
@@ -849,7 +1111,10 @@ function update(dt) {
   }
   if (comboTimer > 0) {
     comboTimer -= dt;
-    if (comboTimer <= 0) { combo = 0; updateHud(true); }
+    if (comboTimer <= 0) {
+      combo = 0;
+      updateHud(true);
+    }
   }
 
   Object.keys(cooldowns).forEach(function (k) {
@@ -862,10 +1127,15 @@ function update(dt) {
     var dueFx = [];
     scheduledFx = scheduledFx.filter(function (f) {
       f.t -= dt;
-      if (f.t <= 0) { dueFx.push(f.fn); return false; }
+      if (f.t <= 0) {
+        dueFx.push(f.fn);
+        return false;
+      }
       return true;
     });
-    dueFx.forEach(function (fn) { fn(); });
+    dueFx.forEach(function (fn) {
+      fn();
+    });
   }
   // scheduled 땅찍기·필살기 impacts land with their visuals
   // (마법사 필살기는 kind 없이 들어와 기존처럼 ult 피해)
@@ -873,13 +1143,19 @@ function update(dt) {
     var due = [];
     ultHits = ultHits.filter(function (h) {
       h.t -= dt;
-      if (h.t <= 0) { due.push(h); return false; }
+      if (h.t <= 0) {
+        due.push(h);
+        return false;
+      }
       return true;
     });
     due.forEach(function (h) {
-      damageMonster(h.m, h.kind || "ult",
-                    h.fromX != null ? h.fromX : hero.x,
-                    h.fromY != null ? h.fromY : heroCenterY());
+      damageMonster(
+        h.m,
+        h.kind || "ult",
+        h.fromX != null ? h.fromX : hero.x,
+        h.fromY != null ? h.fromY : heroCenterY(),
+      );
     });
   }
 
@@ -892,12 +1168,17 @@ function update(dt) {
       var sparkColors = [AP.star, AP.light, "#ffffff", AP.starPale];
       addParticle({
         type: Math.random() < 0.3 ? "star" : "dot",
-        x: hero.x + rand(-40, 40) * SF, y: hero.y - rand(0, 20) * SF,
-        vx: rand(-13, 13), vy: rand(-98, -58),
-        size: rand(2.5, 5.5), rot: rand(0, 6.28), vr: rand(-4, 4),
-        life: 0, maxLife: rand(0.8, 1.1),
+        x: hero.x + rand(-40, 40) * SF,
+        y: hero.y - rand(0, 20) * SF,
+        vx: rand(-13, 13),
+        vy: rand(-98, -58),
+        size: rand(2.5, 5.5),
+        rot: rand(0, 6.28),
+        vr: rand(-4, 4),
+        life: 0,
+        maxLife: rand(0.8, 1.1),
         color: sparkColors[Math.floor(Math.random() * sparkColors.length)],
-        grav: -0.05
+        grav: -0.05,
       });
     }
   }
@@ -940,8 +1221,8 @@ function update(dt) {
   }
   if (autoHunt) updateAutoSkills(dt);
   // 전사 방패돌진 중에는 입력보다 돌진 방향이 우선한다
-  var warriorDashing = currentJob === "warrior" && hero.defense &&
-                       hero.defense.job === "warrior";
+  var warriorDashing =
+    currentJob === "warrior" && hero.defense && hero.defense.job === "warrior";
   if (warriorDashing) {
     vec = { x: hero.defense.dx, y: hero.defense.dy };
     hero.face = vec.x >= 0 ? 1 : -1;
@@ -957,25 +1238,51 @@ function update(dt) {
   // 느려지고, 회전 중에는 평소의 78% 속도로 움직인다. 이동 방향을
   // 바꿔도 회전 방향은 그대로 두고 몸 기울기만 부드럽게 따라간다.
   var warriorWhirling = currentJob === "warrior" && !!hero.whirl;
-  var warriorWindup = currentJob === "warrior" && hero.action &&
-                      hero.action.kind === "star" && !hero.action.fired;
-  var speedScale = (warriorDashing ? 2.55
-                    : hero.hitT > 0 ? 0.25
-                    : warriorWhirling ? 0.78
-                    : warriorWindup ? 0.34
-                    : hero.action ? (hero.action.kind === "job" ? 0.5 : 0.12)
-                    : 1) *
-                   (autoDriving ? 0.88 : 1); // auto runs a touch slower
+  var warriorWindup =
+    currentJob === "warrior" &&
+    hero.action &&
+    hero.action.kind === "star" &&
+    !hero.action.fired;
+  var speedScale =
+    (warriorDashing
+      ? 2.55
+      : hero.hitT > 0
+        ? 0.25
+        : warriorWhirling
+          ? 0.78
+          : warriorWindup
+            ? 0.34
+            : hero.action
+              ? hero.action.kind === "job"
+                ? 0.5
+                : 0.12
+              : 1) * (autoDriving ? 0.88 : 1); // auto runs a touch slower
   var vecMag = Math.sqrt(vec.x * vec.x + vec.y * vec.y);
-  hero.moving = vecMag > 0.08 && hero.hitT <= 0 &&
-                (!hero.action || warriorWhirling || warriorDashing);
+  hero.moving =
+    vecMag > 0.08 &&
+    hero.hitT <= 0 &&
+    (!hero.action || warriorWhirling || warriorDashing);
   var leanTarget = warriorWhirling
-    ? Math.max(-1, Math.min(1, vec.x)) * (reduced ? 0.05 : 0.11) : 0;
-  hero.whirlLean += (leanTarget - (hero.whirlLean || 0)) *
-                    Math.min(1, dt * 9);
+    ? Math.max(-1, Math.min(1, vec.x)) * (reduced ? 0.05 : 0.11)
+    : 0;
+  hero.whirlLean += (leanTarget - (hero.whirlLean || 0)) * Math.min(1, dt * 9);
   if (vecMag > 0.01) {
-    hero.x += vec.x * HERO_SPEED * jobBalance().speedMul * mods.speedMul * permSpeedMul() * speedScale * dt;
-    hero.y += vec.y * HERO_SPEED * jobBalance().speedMul * mods.speedMul * permSpeedMul() * speedScale * dt;
+    hero.x +=
+      vec.x *
+      HERO_SPEED *
+      jobBalance().speedMul *
+      mods.speedMul *
+      permSpeedMul() *
+      speedScale *
+      dt;
+    hero.y +=
+      vec.y *
+      HERO_SPEED *
+      jobBalance().speedMul *
+      mods.speedMul *
+      permSpeedMul() *
+      speedScale *
+      dt;
     if (Math.abs(vec.x) > 0.12 && !hero.action && !hero.whirl) {
       hero.face = vec.x > 0 ? 1 : -1;
     }
@@ -993,11 +1300,20 @@ function update(dt) {
       hero.footSide = -hero.footSide;
       var perpX = vecMag > 0 ? -vec.y / vecMag : 0;
       var perpY = vecMag > 0 ? vec.x / vecMag : 0;
-      addParticle({ type: "footprint", shape: footFx.shape,
+      addParticle({
+        type: "footprint",
+        shape: footFx.shape,
         x: hero.x + perpX * hero.footSide * 13 * SF,
         y: hero.y - 2 + perpY * hero.footSide * 6 * SF,
-        vx: 0, vy: -14, size: 10 * SF, rot: hero.footSide * 0.22, vr: 0,
-        life: 0, maxLife: 0.75, color: footFx.color });
+        vx: 0,
+        vy: -14,
+        size: 10 * SF,
+        rot: hero.footSide * 0.22,
+        vr: 0,
+        life: 0,
+        maxLife: 0.75,
+        color: footFx.color,
+      });
     }
   } else {
     hero.footT = 0;
@@ -1021,13 +1337,21 @@ function update(dt) {
           type: starTrail ? "star" : "dot",
           x: hero.x + Math.cos(ta) * 40 * SF,
           y: heroCenterY() + Math.sin(ta) * 26 * SF,
-          vx: -Math.sin(ta) * 80, vy: rand(-12, 24),
+          vx: -Math.sin(ta) * 80,
+          vy: rand(-12, 24),
           size: starTrail ? rand(7, 11) : rand(2.5, 4.5),
-          rot: rand(0, 6.28), vr: rand(-7, 7),
-          life: 0, maxLife: rand(0.24, 0.36),
-          color: currentJob === "mage"
-            ? (starTrail ? pal().star : pal().light)
-            : (starTrail ? jobDef().color : "#ffffff")
+          rot: rand(0, 6.28),
+          vr: rand(-7, 7),
+          life: 0,
+          maxLife: rand(0.24, 0.36),
+          color:
+            currentJob === "mage"
+              ? starTrail
+                ? pal().star
+                : pal().light
+              : starTrail
+                ? jobDef().color
+                : "#ffffff",
         });
       }
     }
@@ -1041,10 +1365,15 @@ function update(dt) {
           type: Math.random() < 0.45 ? "star" : "spark",
           x: hero.x + Math.cos(ua) * rand(24, 52) * SF,
           y: hero.y - rand(0, 18) * SF,
-          vx: Math.cos(ua) * 26, vy: rand(-190, -120),
-          size: rand(6, 11) * SF, rot: rand(0, 6.28), vr: rand(-8, 8),
-          life: 0, maxLife: rand(0.35, 0.55),
-          color: Math.random() < 0.35 ? "#ffffff" : jobDef().color, grav: 0.08
+          vx: Math.cos(ua) * 26,
+          vy: rand(-190, -120),
+          size: rand(6, 11) * SF,
+          rot: rand(0, 6.28),
+          vr: rand(-8, 8),
+          life: 0,
+          maxLife: rand(0.35, 0.55),
+          color: Math.random() < 0.35 ? "#ffffff" : jobDef().color,
+          grav: 0.08,
         });
       }
     }
@@ -1062,9 +1391,20 @@ function update(dt) {
   goldTimer -= dt;
   if (goldTimer <= 0) {
     goldTimer = rand(34, 52);
-    if (!aliveMonsters().some(function (m) { return m.type === "gold"; })) {
+    if (
+      !aliveMonsters().some(function (m) {
+        return m.type === "gold";
+      })
+    ) {
       var gm2 = spawnMonster("gold");
-      addFloater("황금 젤리 등장!", gm2.x, gm2.y - 86 * SF, 28, "#ffd23e", "잡으면 코인 대량!");
+      addFloater(
+        "황금 젤리 등장!",
+        gm2.x,
+        gm2.y - 86 * SF,
+        28,
+        "#ffd23e",
+        "잡으면 코인 대량!",
+      );
       playSfx("waveUp");
     }
   }
@@ -1077,7 +1417,13 @@ function update(dt) {
     var cap = density.cap + (bossAlive() ? 1 : 0);
     if (aliveMonsters().length < cap) {
       spawnMonster();
-      if (wave >= 4 && !bossAlive() && aliveMonsters().length < cap && Math.random() < 0.4) spawnMonster();
+      if (
+        wave >= 4 &&
+        !bossAlive() &&
+        aliveMonsters().length < cap &&
+        Math.random() < 0.4
+      )
+        spawnMonster();
     }
     spawnTimer = density.interval * rand(0.8, 1.2);
   } else if (spawnTimer <= 0) {
@@ -1087,7 +1433,8 @@ function update(dt) {
   // monsters
   monsters.forEach(function (m) {
     if (m.dead) return;
-    if (m.spawnT < 1) m.spawnT = Math.min(1, m.spawnT + dt / (m.isBoss ? 0.8 : 0.35));
+    if (m.spawnT < 1)
+      m.spawnT = Math.min(1, m.spawnT + dt / (m.isBoss ? 0.8 : 0.35));
     if (m.hitT > 0) m.hitT -= dt;
     if (m.isBoss && m.touchCd > 0) m.touchCd -= dt;
     if (m.stun > 0) m.stun -= dt;
@@ -1097,11 +1444,15 @@ function update(dt) {
     m.x += m.kx * dt;
     m.y += m.ky * dt;
     var decay = Math.pow(0.0018, dt); // fast settle
-    m.kx *= decay; m.ky *= decay;
+    m.kx *= decay;
+    m.ky *= decay;
     if (m.dying > 0) {
       m.dying -= dt;
-      var burstAt = monDef(m).deathSeq ? (m.dyingTotal || 1.2) * 0.22
-                   : m.isBoss ? 0.55 : 0.45;
+      var burstAt = monDef(m).deathSeq
+        ? (m.dyingTotal || 1.2) * 0.22
+        : m.isBoss
+          ? 0.55
+          : 0.45;
       if (m.dying <= burstAt && !m.burstDone) {
         m.burstDone = true;
         jellyBurst(m.x, monCenterY(m), monDef(m).burst);
@@ -1113,15 +1464,22 @@ function update(dt) {
     }
     if (m.isBoss) {
       updateBoss(m, dt);
-    } else if (m.type !== "gold" && heroInSmoke() &&
-               m.stun <= 0 && m.pauseT <= 0 &&
-               !(m.type === "spit" && m.spitT > 0) &&
-               !(m.type === "heel" && m.heelPhase === 2) &&
-               !(m.type === "boom" && m.fuseT > 0)) {
+    } else if (
+      m.type !== "gold" &&
+      heroInSmoke() &&
+      m.stun <= 0 &&
+      m.pauseT <= 0 &&
+      !(m.type === "spit" && m.spitT > 0) &&
+      !(m.type === "heel" && m.heelPhase === 2) &&
+      !(m.type === "boom" && m.fuseT > 0)
+    ) {
       // 연막에 숨어 있으면 못 찾아 두리번거리며 천천히 헤맨다.
       // 뱉기·돌진 준비·심지 같은 공격 준비도 새로 시작하지 않는다.
       // 이미 날아간 돌진/뱉기/심지는 그대로 끝난다(위 조건).
-      if (m.heelPhase === 1) { m.heelPhase = 0; m.dashCd = Math.max(m.dashCd, 0.8); }
+      if (m.heelPhase === 1) {
+        m.heelPhase = 0;
+        m.dashCd = Math.max(m.dashCd, 0.8);
+      }
       m.dashT = 0;
       if (!(m.confuseT > 0)) {
         m.confuseT = rand(0.7, 1.4);
@@ -1142,9 +1500,13 @@ function update(dt) {
         m.spitFired = true;
         fireSpitBlob(m);
       }
-      if (m.spitT <= 0) { m.spitT = 0; m.spitCd = dungeonAttackCd(SPIT_COOLDOWN * rand(0.9, 1.1)); }
+      if (m.spitT <= 0) {
+        m.spitT = 0;
+        m.spitCd = dungeonAttackCd(SPIT_COOLDOWN * rand(0.9, 1.1));
+      }
     } else if (m.stun <= 0 && m.pauseT <= 0) {
-      var dx = hero.x - m.x, dy = hero.y - m.y;
+      var dx = hero.x - m.x,
+        dy = hero.y - m.y;
       var d = Math.sqrt(dx * dx + dy * dy) || 1;
       m.face = dx >= 0 ? 1 : -1;
       if (m.type === "spit") {
@@ -1180,13 +1542,20 @@ function update(dt) {
         if (m.lifeT > 9) {
           m.dead = true;
           ringFx(m.x, monCenterY(m), "rgba(255,210,62,.8)");
-          addFloater("황금 젤리가 도망갔어!", m.x, monCenterY(m) - 52 * SF, 24, "#ffd23e");
+          addFloater(
+            "황금 젤리가 도망갔어!",
+            m.x,
+            monCenterY(m) - 52 * SF,
+            24,
+            "#ffd23e",
+          );
         }
       } else if (m.type === "boom") {
         // 가까이 오면 멈춰서 부풀다 폭발 (경고 링은 drawMonster)
         if (m.fuseT > 0) {
           m.fuseT += dt;
-          if (m.fuseT >= Math.max(0.62, 0.85 * (dungeonDef().attackCdMul || 1))) explodeBoom(m);
+          if (m.fuseT >= Math.max(0.62, 0.85 * (dungeonDef().attackCdMul || 1)))
+            explodeBoom(m);
         } else if (d < 92 * SF) {
           m.fuseT = 0.0001;
           playSfx("blip");
@@ -1202,9 +1571,11 @@ function update(dt) {
           m.heelT -= dt;
           m.face = hero.x >= m.x ? 1 : -1;
           if (m.heelT <= 0) {
-            m.heelPhase = 2; m.heelT = 0.38;
+            m.heelPhase = 2;
+            m.heelT = 0.38;
             var hd = Math.sqrt(dx * dx + dy * dy) || 1;
-            m.dashDx = dx / hd; m.dashDy = dy / hd;
+            m.dashDx = dx / hd;
+            m.dashDy = dy / hd;
             playSfx("blip");
           }
         } else if (m.heelPhase === 2) {
@@ -1213,14 +1584,17 @@ function update(dt) {
           m.y += m.dashDy * m.speed * 4.4 * dt;
           m.face = m.dashDx >= 0 ? 1 : -1;
           if (m.heelT <= 0) {
-            m.heelPhase = 0; m.dashCd = dungeonAttackCd(rand(2.6, 3.8)); m.pauseT = 0.35;
+            m.heelPhase = 0;
+            m.dashCd = dungeonAttackCd(rand(2.6, 3.8));
+            m.pauseT = 0.35;
           }
         } else {
           m.x += (dx / d) * m.speed * dt;
           m.y += (dy / d) * m.speed * dt;
           m.hopT += dt * (4.2 + m.speed / 22) * monDef(m).hopRate;
           if (m.dashCd <= 0 && d < 265 * SF && d > 86 * SF && m.spawnT >= 1) {
-            m.heelPhase = 1; m.heelT = 0.45;
+            m.heelPhase = 1;
+            m.heelT = 0.45;
             addFloater("!", m.x, monCenterY(m) - 56 * SF, 30, "#ff8fab");
           }
         }
@@ -1233,10 +1607,11 @@ function update(dt) {
           m.y += (dy / d) * m.speed * 3.1 * dt;
         } else {
           var wob = Math.sin(timeNow * 2.2 + m.wobbleSeed) * 0.55;
-          m.x += ((dx / d) + (-dy / d) * wob) * m.speed * dt;
-          m.y += ((dy / d) + (dx / d) * wob) * m.speed * dt;
+          m.x += (dx / d + (-dy / d) * wob) * m.speed * dt;
+          m.y += (dy / d + (dx / d) * wob) * m.speed * dt;
           if (m.dashCd <= 0 && d < 240 * SF && d > 70 * SF) {
-            m.dashT = 0.42; m.dashCd = dungeonAttackCd(rand(3.2, 5.2));
+            m.dashT = 0.42;
+            m.dashCd = dungeonAttackCd(rand(3.2, 5.2));
           }
         }
         m.hopT += dt * (4.2 + m.speed / 22) * monDef(m).hopRate;
@@ -1250,9 +1625,14 @@ function update(dt) {
     // touch damage (the airborne boss only hurts on landing)
     var touchR = monDef(m).touchR * SF * bossCapScale(m);
     var airborne = m.isBoss && m.mode === "leap";
-    if (!airborne && m.mode !== "entrance" && m.type !== "gold" &&
-        !(m.type === "boom" && m.fuseT > 0) && !(m.isBoss && m.touchCd > 0) &&
-        dist(hero.x, heroCenterY(), m.x, monCenterY(m)) < touchR) {
+    if (
+      !airborne &&
+      m.mode !== "entrance" &&
+      m.type !== "gold" &&
+      !(m.type === "boom" && m.fuseT > 0) &&
+      !(m.isBoss && m.touchCd > 0) &&
+      dist(hero.x, heroCenterY(), m.x, monCenterY(m)) < touchR
+    ) {
       heroTakeDamage(m);
     }
   });
@@ -1260,28 +1640,49 @@ function update(dt) {
   var alive = aliveMonsters();
   for (var i = 0; i < alive.length; i++) {
     for (var j = i + 1; j < alive.length; j++) {
-      var a = alive[i], b = alive[j];
-      var sx = b.x - a.x, sy = b.y - a.y;
+      var a = alive[i],
+        b = alive[j];
+      var sx = b.x - a.x,
+        sy = b.y - a.y;
       var sd = Math.sqrt(sx * sx + sy * sy);
-      var sepR = Math.max(monDef(a).sepR * bossCapScale(a),
-                          monDef(b).sepR * bossCapScale(b)) * SF;
+      var sepR =
+        Math.max(
+          monDef(a).sepR * bossCapScale(a),
+          monDef(b).sepR * bossCapScale(b),
+        ) * SF;
       if (sd > 0.01 && sd < sepR) {
-        var push = (sepR - sd) / sd * 0.5 * Math.min(1, dt * 8);
-        var aw = a.isBoss ? 0.12 : (a.type === "tank" || a.type === "ugg") ? 0.35 : 1;
-        var bw2 = b.isBoss ? 0.12 : (b.type === "tank" || b.type === "ugg") ? 0.35 : 1;
-        a.x -= sx * push * aw; a.y -= sy * push * 0.7 * aw;
-        b.x += sx * push * bw2; b.y += sy * push * 0.7 * bw2;
+        var push = ((sepR - sd) / sd) * 0.5 * Math.min(1, dt * 8);
+        var aw = a.isBoss
+          ? 0.12
+          : a.type === "tank" || a.type === "ugg"
+            ? 0.35
+            : 1;
+        var bw2 = b.isBoss
+          ? 0.12
+          : b.type === "tank" || b.type === "ugg"
+            ? 0.35
+            : 1;
+        a.x -= sx * push * aw;
+        a.y -= sy * push * 0.7 * aw;
+        b.x += sx * push * bw2;
+        b.y += sy * push * 0.7 * bw2;
       }
     }
   }
-  monsters = monsters.filter(function (m) { return !m.dead; });
-  if (bossRef && bossRef.dead) { bossRef = null; updateBossBar(); }
+  monsters = monsters.filter(function (m) {
+    return !m.dead;
+  });
+  if (bossRef && bossRef.dead) {
+    bossRef = null;
+    updateBossBar();
+  }
 
   // projectiles (slight homing toward the locked target)
   projectiles.forEach(function (p) {
     p.life += dt;
     if (p.target && !p.target.dead && p.target.dying <= 0) {
-      var dx = p.target.x - p.x, dy = monCenterY(p.target) - p.y;
+      var dx = p.target.x - p.x,
+        dy = monCenterY(p.target) - p.y;
       var d = Math.sqrt(dx * dx + dy * dy) || 1;
       var steer = p.kind === "star" ? 5.2 : 7.5;
       p.vx += ((dx / d) * p.speed - p.vx) * Math.min(1, steer * dt);
@@ -1298,18 +1699,23 @@ function update(dt) {
       p.trailT = p.kind === "star" ? 0.055 : 0.06;
       addParticle({
         type: p.kind === "star" ? "star" : "dot",
-        x: p.x + rand(-4, 4), y: p.y + rand(-4, 4),
-        vx: -p.vx * 0.06 + rand(-16, 16), vy: rand(10, 36),
+        x: p.x + rand(-4, 4),
+        y: p.y + rand(-4, 4),
+        vx: -p.vx * 0.06 + rand(-16, 16),
+        vy: rand(10, 36),
         size: p.kind === "star" ? rand(5, 9) : rand(3, 5.5),
-        rot: rand(0, 6.28), vr: rand(-6, 6),
-        life: 0, maxLife: rand(0.2, 0.32),
-        color: p.kind === "star" ? pal().star : pal().light
+        rot: rand(0, 6.28),
+        vr: rand(-6, 6),
+        life: 0,
+        maxLife: rand(0.2, 0.32),
+        color: p.kind === "star" ? pal().star : pal().light,
       });
     }
     var hit = null;
     aliveMonsters().forEach(function (m) {
       if (hit) return;
-      if (dist(p.x, p.y, m.x, monCenterY(m)) < 40 * SF + targetBonus(m)) hit = m;
+      if (dist(p.x, p.y, m.x, monCenterY(m)) < 40 * SF + targetBonus(m))
+        hit = m;
     });
     if (hit) {
       p.life = 99;
@@ -1317,7 +1723,9 @@ function update(dt) {
     }
   });
   projectiles = projectiles.filter(function (p) {
-    return p.life < 2.2 && p.x > -50 && p.x < W + 50 && p.y > -50 && p.y < H + 50;
+    return (
+      p.life < 2.2 && p.x > -50 && p.x < W + 50 && p.y > -50 && p.y < H + 50
+    );
   });
 
   updateSlippers(dt);
@@ -1333,10 +1741,17 @@ function update(dt) {
     if (!reduced && p.trailT <= 0) {
       p.trailT = 0.07;
       addParticle({
-        type: "dot", x: p.x + rand(-3, 3), y: p.y + rand(2, 8),
-        vx: -p.vx * 0.05, vy: rand(14, 34),
-        size: rand(2.5, 4.5), rot: 0, vr: 0,
-        life: 0, maxLife: rand(0.22, 0.34), color: "#ff9ec7"
+        type: "dot",
+        x: p.x + rand(-3, 3),
+        y: p.y + rand(2, 8),
+        vx: -p.vx * 0.05,
+        vy: rand(14, 34),
+        size: rand(2.5, 4.5),
+        rot: 0,
+        vr: 0,
+        life: 0,
+        maxLife: rand(0.22, 0.34),
+        color: "#ff9ec7",
       });
     }
     if (dist(p.x, p.y, hero.x, heroCenterY()) < 34 * SF) {
@@ -1347,7 +1762,9 @@ function update(dt) {
     }
   });
   enemyProjectiles = enemyProjectiles.filter(function (p) {
-    return p.life < 2.8 && p.x > -60 && p.x < W + 60 && p.y > -60 && p.y < H + 60;
+    return (
+      p.life < 2.8 && p.x > -60 && p.x < W + 60 && p.y > -60 && p.y < H + 60
+    );
   });
 
   if (shake > 0) shake = Math.max(0, shake - dt * 26);
@@ -1360,19 +1777,37 @@ function updateEffects(dt) {
   particles.forEach(function (p) {
     p.life += dt;
     if (p.life < 0) return;
-    if (p.follow && hero) { p.x = hero.x; p.y = heroCenterY(); }
+    if (p.follow && hero) {
+      p.x = hero.x;
+      p.y = heroCenterY();
+    }
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    if (p.type === "star" || p.type === "shard" || p.type === "jelly" || p.type === "dot" || p.type === "spark" ||
-        p.type === "fallstar" || p.type === "comet" || p.type === "crescent" || p.type === "heart") {
+    if (
+      p.type === "star" ||
+      p.type === "shard" ||
+      p.type === "jelly" ||
+      p.type === "dot" ||
+      p.type === "spark" ||
+      p.type === "fallstar" ||
+      p.type === "comet" ||
+      p.type === "crescent" ||
+      p.type === "heart"
+    ) {
       p.vy += 340 * (p.grav === undefined ? 1 : p.grav) * dt;
       p.vx *= Math.pow(0.12, dt);
     }
     p.rot += p.vr * dt;
   });
-  particles = particles.filter(function (p) { return p.life < p.maxLife; });
-  floaters.forEach(function (f) { f.life += dt; });
-  floaters = floaters.filter(function (f) { return f.life < f.maxLife; });
+  particles = particles.filter(function (p) {
+    return p.life < p.maxLife;
+  });
+  floaters.forEach(function (f) {
+    f.life += dt;
+  });
+  floaters = floaters.filter(function (f) {
+    return f.life < f.maxLife;
+  });
 }
 
 // ---------- drawing ----------
@@ -1381,8 +1816,10 @@ function drawStarShape(x, y, r, rot) {
   for (var i = 0; i < 10; i++) {
     var rad = i % 2 === 0 ? r : r * 0.48;
     var a = rot + (i / 10) * Math.PI * 2 - Math.PI / 2;
-    var px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad;
-    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    var px = x + Math.cos(a) * rad,
+      py = y + Math.sin(a) * rad;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
   }
   ctx.closePath();
 }
@@ -1393,7 +1830,14 @@ function drawHeartShape(x, y, r, rot) {
   ctx.rotate(rot);
   ctx.beginPath();
   ctx.moveTo(0, r * 0.95);
-  ctx.bezierCurveTo(-r * 1.25, r * 0.15, -r * 0.95, -r * 0.95, -r * 0.42, -r * 0.95);
+  ctx.bezierCurveTo(
+    -r * 1.25,
+    r * 0.15,
+    -r * 0.95,
+    -r * 0.95,
+    -r * 0.42,
+    -r * 0.95,
+  );
   ctx.bezierCurveTo(-r * 0.14, -r * 0.95, 0, -r * 0.62, 0, -r * 0.42);
   ctx.bezierCurveTo(0, -r * 0.62, r * 0.14, -r * 0.95, r * 0.42, -r * 0.95);
   ctx.bezierCurveTo(r * 0.95, -r * 0.95, r * 1.25, r * 0.15, 0, r * 0.95);
