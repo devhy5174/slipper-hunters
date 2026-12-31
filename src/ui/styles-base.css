@@ -1,9 +1,4 @@
-/* ============================================================
-   src/ui/styles-base.css
-   기본 스타일 + 아레나 + HUD + 조이스틱/AUTO/스킬 버튼.
-모바일 세로 레이아웃이 확정된 파일이다. 크기·위치를 바꿀 때는 폰 실화면으로 확인할 것.
-   ============================================================ */
-
+/* 아레나·HUD·조이스틱·스킬 버튼 */
 * { box-sizing: border-box; }
   :root {
     --paper: #f6f4ea;
@@ -421,14 +416,15 @@
     0%, 100% { box-shadow: 4px 4px 0 rgba(8,6,18,.6), 0 0 14px 2px rgba(167,139,250,.55); }
     50% { box-shadow: 4px 4px 0 rgba(8,6,18,.6), 0 0 26px 6px rgba(94,234,212,.9); }
   }
-  .icon-ult { width: 21px; height: 21px; display: block; filter: drop-shadow(1px 1px 0 rgba(27,27,24,.55)); }
+  .icon-ult { width: 23px; height: 23px; display: block; filter: drop-shadow(1px 1px 0 rgba(27,27,24,.55)); }
   .icon-ult .ult-moon { display: none; }
   body.char-silver .icon-ult .ult-star { display: none; }
   body.char-silver .icon-ult .ult-moon { display: block; }
   @media (prefers-reduced-motion: reduce) {
     button.skill-ult.ready { animation: none; }
   }
-  /* 직업 스킬 버튼(1번): 배경·아이콘·이름이 직업마다 바뀐다 */
+  /* 직업 스킬 버튼(2번): 배경·아이콘·이름이 직업마다 바뀐다.
+     맨 앞 1번은 전 직업 공통 기본공격 발차기 */
   button.skill-job { background: linear-gradient(160deg, #fff3b0, #ffd23e 55%, #ff9d0a); }
   body.job-archer button.skill-job { background: linear-gradient(160deg, #d1fae5, #5eead4 55%, #2ee6a8); }
   body.job-mage button.skill-job { background: linear-gradient(160deg, #f4efff, #c9a7ff 55%, #a78bfa); }
@@ -443,7 +439,7 @@
     clip-path: polygon(50% 0%, 60% 32%, 88% 12%, 72% 40%, 100% 50%, 72% 60%, 88% 88%, 60% 68%, 50% 100%, 40% 68%, 12% 88%, 28% 60%, 0% 50%, 28% 40%, 12% 12%, 40% 32%);
     filter: drop-shadow(1px 1px 0 rgba(27,27,24,.55));
   }
-  .icon-job { width: 19px; height: 19px; display: block; filter: drop-shadow(1px 1px 0 rgba(27,27,24,.55)); }
+  .icon-job { width: 23px; height: 23px; display: block; filter: drop-shadow(1px 1px 0 rgba(27,27,24,.55)); }
   .icon-job .job-ico { display: none; }
   body.job-warrior .icon-job .job-ico-warrior,
   body:not(.job-archer):not(.job-mage):not(.job-bomber) .icon-job .job-ico-warrior { display: block; }
@@ -451,6 +447,12 @@
   body.job-mage .icon-job .job-ico-mage { display: block; }
   body.job-bomber .icon-job .job-ico-bomber { display: block; }
   .icon-kick  { background: radial-gradient(circle at 50% 50%, #ffffff 0 24%, var(--lime) 55%, var(--lime-deep)); }
+  /* 발차기 버튼은 장착한 신발 그림을 그대로 보여준다 (syncCurrentSlipper가 교체) */
+  .icon-kick-shoe {
+    width: 27px; height: 19px; object-fit: contain;
+    transform: rotate(-14deg);
+    filter: drop-shadow(1.5px 1.5px 0 rgba(27,27,24,.55));
+  }
   .icon-star {
     width: 17px; height: 17px;
     background: radial-gradient(circle at 42% 38%, #fff8d6, #ff9d0a);
@@ -609,7 +611,7 @@
     0%, 100% { box-shadow: 4px 4px 0 rgba(8,6,18,.6), 0 0 14px 2px rgba(255,157,60,.55); }
     50% { box-shadow: 4px 4px 0 rgba(8,6,18,.6), 0 0 28px 7px rgba(255,122,26,.95); }
   }
-  .icon-spinjob { width: 21px; height: 21px; display: none; filter: drop-shadow(1px 1px 0 rgba(27,27,24,.55)); }
+  .icon-spinjob { width: 24px; height: 24px; display: none; filter: drop-shadow(1px 1px 0 rgba(27,27,24,.55)); }
   body:not(.job-mage) .icon-spin { display: none; }
   body:not(.job-mage) .icon-spinjob { display: block; }
   .icon-spinjob .spin-ico, .icon-ult .ult-ico { display: none; }
@@ -639,13 +641,42 @@
     background: linear-gradient(160deg, #ffe3c2, #ffab5e 55%, #ff7a1a);
     box-shadow: 3px 3px 0 rgba(8,6,18,.6), 0 0 14px 2px rgba(255,157,60,.6);
   }
-  .icon-starjob { width: 19px; height: 19px; display: none; filter: drop-shadow(1px 1px 0 rgba(27,27,24,.55)); }
+  .icon-starjob { width: 23px; height: 23px; display: none; filter: drop-shadow(1px 1px 0 rgba(27,27,24,.55)); }
   body:not(.job-mage) .icon-star { display: none; }
   body:not(.job-mage) .icon-starjob { display: block; }
   .icon-starjob .star-ico { display: none; }
   body.job-warrior .icon-starjob .star-ico-warrior { display: block; }
   body.job-archer .icon-starjob .star-ico-archer { display: block; }
   body.job-bomber .icon-starjob .star-ico-bomber { display: block; }
+  /* 방어 스킬 버튼(4번): 옛 컬러빛 투사체를 직업별 방어로 교체.
+     전사 금빛 방패돌진 / 궁수 민트 회전방패 / 폭탄술사 연막 회보라.
+     마법사만 캐릭터별 빛 색(라임·민트·초록·복숭아)을 그대로 쓴다. */
+  button.skill-lime .skill-label {
+    font-size: 10px; letter-spacing: -0.03em; white-space: nowrap;
+  }
+  body.job-warrior button.skill-lime {
+    background: linear-gradient(160deg, #fff3b0, #ffd23e 55%, #ff9d0a);
+    box-shadow: 3px 3px 0 rgba(8,6,18,.6), 0 0 14px 2px rgba(255,210,62,.6);
+  }
+  body.job-archer button.skill-lime {
+    background: linear-gradient(160deg, #d1fae5, #5eead4 55%, #2ee6a8);
+    box-shadow: 3px 3px 0 rgba(8,6,18,.6), 0 0 14px 2px rgba(46,230,168,.55);
+  }
+  body.job-bomber button.skill-lime {
+    background: linear-gradient(160deg, #f3efff, #cfc8e8 55%, #9a92b8);
+    box-shadow: 3px 3px 0 rgba(8,6,18,.6), 0 0 14px 2px rgba(168,160,200,.65);
+  }
+  .icon-defense { width: 24px; height: 24px; display: block; filter: drop-shadow(1px 1px 0 rgba(27,27,24,.55)); }
+  .icon-defense .def-ico { display: none; }
+  body.job-warrior .icon-defense .def-ico-warrior,
+  body:not(.job-archer):not(.job-mage):not(.job-bomber) .icon-defense .def-ico-warrior { display: block; }
+  body.job-archer .icon-defense .def-ico-archer { display: block; }
+  body.job-mage .icon-defense .def-ico-mage { display: block; }
+  body.job-bomber .icon-defense .def-ico-bomber { display: block; }
+  .icon-defense .def-mage-fill { fill: #b9e62e; }
+  body.char-silver .icon-defense .def-mage-fill { fill: #2ee6a8; }
+  body.char-boy .icon-defense .def-mage-fill { fill: #3ddc84; }
+  body.char-blonde .icon-defense .def-mage-fill { fill: #ffab5e; }
   @media (min-width: 481px) {
     .icon-spinjob { width: 23px; height: 23px; }
   }
@@ -684,3 +715,4 @@
       bottom: calc(164px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
     }
   }
+

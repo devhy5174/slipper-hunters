@@ -1,36 +1,8 @@
 // ============================================================
 // src/game/render.js
-// 캔버스 그리기 전부: 배경, 주인공(포즈·빛 무기·날개), 몬스터, 투사체, 파티클, 메인 루프(loop).
-//
-// 로딩 순서 주의: index.html의 <script> 순서대로 실행되며 전역 변수를 공유한다.
-// 파일 순서를 바꾸거나 모듈로 바꾸면 깨질 수 있다.
+// 캔버스 그리기 전부(배경·캐릭터·몬스터·이펙트·HUD 보조).
+// 로딩 순서: index.html의 <script> 순서대로 실행되며 전역 변수를 공유한다.
 // ============================================================
-
-function drawStarShape(x, y, r, rot) {
-  ctx.beginPath();
-  for (var i = 0; i < 10; i++) {
-    var rad = i % 2 === 0 ? r : r * 0.48;
-    var a = rot + (i / 10) * Math.PI * 2 - Math.PI / 2;
-    var px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad;
-    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-  }
-  ctx.closePath();
-}
-function drawHeartShape(x, y, r, rot) {
-  // plump heart centred on (x, y); r is roughly the half-width
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(rot);
-  ctx.beginPath();
-  ctx.moveTo(0, r * 0.95);
-  ctx.bezierCurveTo(-r * 1.25, r * 0.15, -r * 0.95, -r * 0.95, -r * 0.42, -r * 0.95);
-  ctx.bezierCurveTo(-r * 0.14, -r * 0.95, 0, -r * 0.62, 0, -r * 0.42);
-  ctx.bezierCurveTo(0, -r * 0.62, r * 0.14, -r * 0.95, r * 0.42, -r * 0.95);
-  ctx.bezierCurveTo(r * 0.95, -r * 0.95, r * 1.25, r * 0.15, 0, r * 0.95);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-}
 function drawCrescentShape(x, y, r, rot) {
   ctx.save();
   ctx.translate(x, y);
@@ -132,9 +104,13 @@ function poseTilt(ang, face) {
 // 스킬 동작·피격 중에는 기존 애니메이션이 우선한다.
 function archerPose() {
   if (!hero || currentJob !== "archer" || state !== "playing") return null;
-  // 직업 스킬(관통 화살)·화살비·빛 화살 폭풍: 조준(3)→당기기(4)→
-  // 꽉 당기기(5)→발사(6). 필살기는 하늘을 향해 쏘는 각도로 기울인다.
-  if (hero.action && (hero.action.kind === "job" || hero.action.kind === "spin" ||
+  // 직업 스킬(관통 화살)·빛화살 난사·화살비·빛 화살 폭풍:
+  // 조준(3)→당기기(4)→꽉 당기기(5)→발사(6). 필살기는 하늘을 향해
+  // 쏘는 각도로 기울인다. 난사는 화살이 차례로 나가는 동안
+  // 꽉 당기기(5)와 발사(6)를 번갈아 반복해 계속 쏘는 모습이 된다.
+  if (hero.action && (hero.action.kind === "job" || hero.action.kind === "star" ||
+                      hero.action.kind === "lime" ||
+                      hero.action.kind === "spin" ||
                       hero.action.kind === "ult") && hero.hitT <= 0) {
     var act = hero.action;
     var ang = act.kind === "ult" ? -Math.PI / 2 + hero.face * 0.38
@@ -144,19 +120,28 @@ function archerPose() {
     var face = act.kind === "ult" ? hero.face : (Math.cos(ang) >= 0 ? 1 : -1);
     var frame = act.kind === "job"
       ? (act.t < 0.10 ? 3 : act.t < 0.18 ? 4 : !act.fired ? 5 : 6)
+      : act.kind === "star"
+      ? (act.t < 0.12 ? 3 : act.t < 0.24 ? 4 : !act.fired ? 5
+         : reduced ? 6
+         : Math.floor((act.t - 0.34) / 0.09) % 2 === 0 ? 6 : 5)
+      : act.kind === "lime"
+      ? (act.t < 0.07 ? 3 : !act.fired ? 4 : 5)
       : act.kind === "spin"
       ? (act.t < 0.2 ? 3 : act.t < 0.44 ? 4 : !act.fired ? 5 : 6)
       : (act.t < 0.12 ? 3 : act.t < 0.26 ? 4 : !act.fired ? 5 : 6);
     return {
       job: "archer", frame: frame,
       face: face, tilt: poseTilt(ang, face),
-      scale: act.kind === "job" ? 1.14 : act.kind === "spin" ? 1.3 : 1.36
+      scale: act.kind === "job" ? 1.14 : act.kind === "star" ? 1.18
+           : act.kind === "lime" ? 1.08
+           : act.kind === "spin" ? 1.3 : 1.36
     };
   }
   if (hero.action || hero.hitT > 0) return null;
   if (hero.archerPoseT > 0) {
     var f = hero.archerFace || hero.face;
-    return { job: "archer", frame: 6, face: f, tilt: poseTilt(hero.archerAng || 0, f) };
+    return { job: "archer", frame: 6, face: f, tilt: poseTilt(hero.archerAng || 0, f),
+             scale: hero.archerPoseScale || 1 };
   }
   if (basicCd > 0 && basicCd <= 0.21) {
     var target = nearestMonster(jobBalance().basic.range * archerRangeMul() * SF);
@@ -225,6 +210,20 @@ function warriorPose() {
   if (!hero || currentJob !== "warrior" || state !== "playing") return null;
   var whirlPose = warriorWhirlPose();
   if (whirlPose) return whirlPose;
+  // 방패돌진: 잡기(2)로 방패를 세우고, 발동 뒤 마무리(5) 자세로
+  // 앞으로 뻗은 채 돌진한다. 방패 그림은 drawDefense가 앞에 그린다.
+  if (hero.action && hero.action.kind === "lime" && hero.hitT <= 0) {
+    var defAct = hero.action;
+    var defFace = defAct.defenseDir
+      ? (defAct.defenseDir.x >= 0 ? 1 : -1) : hero.face;
+    return {
+      job: "warrior",
+      frame: defAct.fired ? 5 : 2,
+      face: defFace,
+      tilt: poseTilt(defAct.ang || 0, defFace) * 0.45,
+      scale: 1.22
+    };
+  }
   // 회전 베기 준비: 잡기(2)→들어올리기(3), 회전이 끝난 직후에는
   // 시작 방향을 본 마무리 프레임(5)으로 잠깐 버틴다.
   if (hero.action && hero.action.kind === "star" && hero.hitT <= 0) {
@@ -287,10 +286,12 @@ function warriorPose() {
 // 마법 시전(5) 프레임. 전체 0.6초로 기본 공격 간격 2.4초 안에 끝나고,
 // 이동 속도는 건드리지 않는다(그림만 교체). 직업 스킬·별 마법·
 // 땅찍기·필살기도 같은 순서로 시전한다(필살기는 하늘을 향해 기울인다).
-// 발차기·라임 빛·피격 중에는 기존 애니메이션이 우선한다.
+// 발차기·피격 중에는 기존 애니메이션이 우선한다. 순간이동도 같은
+// 순서로 빛을 모았다가 사라진다.
 function magePose() {
   if (!hero || currentJob !== "mage" || state !== "playing") return null;
   if (hero.action && (hero.action.kind === "job" || hero.action.kind === "star" ||
+                      hero.action.kind === "lime" ||
                       hero.action.kind === "spin" || hero.action.kind === "ult") &&
       hero.hitT <= 0) {
     var act = hero.action;
@@ -298,12 +299,15 @@ function magePose() {
       : (!act.fired && act.target && !act.target.dead && act.target.dying <= 0)
       ? Math.atan2(monCenterY(act.target) - heroCenterY(), act.target.x - hero.x)
       : (act.ang || 0);
-    var face = act.kind === "ult" || act.kind === "spin" ? (act.face || hero.face)
+    var face = act.kind === "ult" || act.kind === "spin" || act.kind === "lime"
+      ? (act.face || hero.face)
       : (Math.cos(ang) >= 0 ? 1 : -1);
     var frame = act.kind === "job"
       ? (act.t < 0.12 ? 2 : act.t < 0.22 ? 3 : !act.fired ? 4 : 5)
       : act.kind === "star"
       ? (act.t < 0.14 ? 2 : act.t < 0.26 ? 3 : !act.fired ? 4 : 5)
+      : act.kind === "lime"
+      ? (act.t < 0.1 ? 2 : act.t < 0.18 ? 3 : !act.fired ? 4 : 5)
       : act.kind === "spin"
       ? (act.t < 0.2 ? 2 : act.t < 0.42 ? 3 : !act.fired ? 4 : 5)
       : (act.t < 0.14 ? 2 : act.t < 0.28 ? 3 : !act.fired ? 4 : 5);
@@ -311,6 +315,7 @@ function magePose() {
       job: "mage", frame: frame,
       face: face, tilt: poseTilt(ang, face),
       scale: act.kind === "job" ? 1.12 : act.kind === "star" ? 1.18
+           : act.kind === "lime" ? 1.14
            : act.kind === "spin" ? 1.25 : 1.32
     };
   }
@@ -342,6 +347,7 @@ function magePose() {
 function bomberPose() {
   if (!hero || currentJob !== "bomber" || state !== "playing") return null;
   if (hero.action && (hero.action.kind === "job" || hero.action.kind === "star" ||
+                      hero.action.kind === "lime" ||
                       hero.action.kind === "spin" || hero.action.kind === "ult") &&
       hero.hitT <= 0) {
     var act = hero.action;
@@ -349,9 +355,14 @@ function bomberPose() {
       : (!act.fired && act.target && !act.target.dead && act.target.dying <= 0)
       ? Math.atan2(monCenterY(act.target) - heroCenterY(), act.target.x - hero.x)
       : (act.ang || 0);
-    var face = act.kind === "ult" || act.kind === "spin" ? (act.face || hero.face)
+    var face = act.kind === "ult" || act.kind === "spin" || act.kind === "lime"
+      ? (act.face || hero.face)
       : (Math.cos(ang) >= 0 ? 1 : -1);
-    var frame = act.kind === "job"
+    var frame = act.kind === "lime"
+      // 연막폭탄: 잡기(2) -> 팔 뒤로 젖히기(3) -> 바닥으로 던지기(4)
+      // -> 던진 뒤(5). 폭탄은 4에서 손을 떠나 바닥으로 날아간다.
+      ? (act.t < 0.1 ? 2 : !act.fired ? 3 : act.t < 0.38 ? 4 : 5)
+      : act.kind === "job"
       ? (act.t < 0.12 ? 2 : !act.fired ? 3 : act.t < 0.38 ? 4 : 5)
       : act.kind === "star"
       ? (act.t < 0.14 ? 2 : !act.fired ? 3 : act.t < 0.46 ? 4 : 5)
@@ -363,6 +374,7 @@ function bomberPose() {
       face: face, tilt: poseTilt(ang, face),
       handScale: bomberHandScale(),
       scale: act.kind === "job" ? 1.18 : act.kind === "star" ? 1.24
+           : act.kind === "lime" ? 1.22
            : act.kind === "spin" ? 1.38 : 1.34
     };
   }
@@ -394,8 +406,8 @@ function bomberPose() {
 // 때도 무기를 들고 있다. 단 폭탄술사는 던진 직후 잠시 빈손이었다가
 // 다음 던지기 전에 작은 슬리퍼가 손에 다시 팝 하고 나타난다.
 // 공격 포즈가 재생 중일 때는 호출 쪽에서
-// 이걸 그리지 않아 무기가 하나로 이어지고, 발차기·라임 빛 같은
-// 스킬 동작 중에는 손이 바쁘니 숨긴다.
+// 이걸 그리지 않아 무기가 하나로 이어지고, 발차기 같은 스킬 동작
+// 중에는 손이 바쁘니 숨긴다. 연막 속에서도 캐릭터와 신발은 보인다.
 // 방향 반전은 drawHero의 변환(hero.face)을 그대로 따른다. bob은
 // 걷기·숨쉬기에 맞춰 무기가 살짝 오르내리는 양(캔버스 px)이다.
 function carryWeaponPose() {
@@ -459,62 +471,37 @@ function drawMageStar(pose) {
   }
   ctx.restore();
 }
-// 코드로 그린 작은 주황빛 폭탄슬리퍼: 시트에 무기가 없으므로 고른
-// 슬리퍼 디자인을 주황빛 글로우와 심지 불꽃을 입혀 한 손에 붙인다.
-// 전사 왕슬리퍼보다 훨씬 작게(길이 약 51*SF) 그려 던지는 무기답게
-// 보이고, 던진 뒤 빈손(handScale 0)일 때는 아예 그리지 않는다.
-// 캐릭터 앞 레이어에 그려 들고 있는 모습이 보이고, 좌표는 포즈
-// 캔버스(320x276) 기준을 화면 크기로 바꿔 쓴다.
+// 손에 든 폭탄슬리퍼: 장착 신발 앞쪽 위에 화난 폭탄을 얹은 모습을
+// 주황빛 글로우와 함께 한 손에 붙인다. 던진 뒤 빈손(handScale 0)일 때는 아예
+// 그리지 않는다. 캐릭터 앞 레이어에 그려 들고 있는 모습이
+// 보이고, 좌표는 포즈 캔버스(320x276) 기준을 화면 크기로 바꿔 쓴다.
 function drawBomberSlipper(pose) {
   var hand = BOMBER_HAND[pose.frame];
   if (!hand) return;
   var handScale = pose.handScale != null ? pose.handScale : bomberHandScale();
-  if (handScale <= 0) return; // 던진 뒤 빈손: 슬리퍼는 투사체로 날아가는 중
+  if (handScale <= 0) return; // 던진 뒤 빈손: 폭탄은 투사체로 날아가는 중
   var k = 100 * SF / 276; // 캔버스 px -> 화면 px
   var hx = (hand.hx + (POSE_CHAR_DX[currentChar] || 0) - 160) * k;
   var hy = -(276 - hand.hy - (pose.bob || 0)) * k;
-  var w = 140 * k * (pose.scale || 1) * (hand.scale || 1) * handScale,
-      h = w * 236 / 432;
-  // 뒤꿈치가 손에 오도록 중심을 발가락 쪽으로 밀어 둔다
-  var toeX = hand.flip ? Math.cos(hand.rot) : -Math.cos(hand.rot);
-  var toeY = hand.flip ? Math.sin(hand.rot) : -Math.sin(hand.rot);
-  var cx = hx + toeX * w * 0.26;
-  var cy = hy + toeY * w * 0.26;
+  var h = 46 * SF * (pose.scale || 1) * (hand.scale || 1) * handScale;
+  var w = h * 391 / 512;
+  // 신발이 손에 얹히고 폭탄은 그 위에 앉게 중심을 손보다 앞·위로
+  // 둔다. 얼굴에 붙으면 캐릭터가 가려져서 앞쪽으로 충분히 민다.
+  var cx = hx + (hand.flip ? 17 : -17) * SF;
+  var cy = hy - h * 0.34;
   var pulse = reduced ? 0.92 : 0.86 + Math.sin(timeNow * 16) * 0.14;
   ctx.save();
-  var glow = ctx.createRadialGradient(cx, cy, 4 * SF, cx, cy, w * 0.68);
+  var glow = ctx.createRadialGradient(cx, cy, 4 * SF, cx, cy, h * 0.62);
   glow.addColorStop(0, "rgba(255,157,60," + (0.4 * pulse) + ")");
   glow.addColorStop(0.55, "rgba(255,157,60," + (0.18 * pulse) + ")");
   glow.addColorStop(1, "rgba(255,157,60,0)");
   ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(cx, cy, w * 0.68, 0, Math.PI * 2);
+  ctx.arc(cx, cy, h * 0.62, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-  drawSlipperDesign(cx, cy, w, hand.rot, currentSlipper,
-                    "rgba(255,157,60,.98)", 1, hand.flip);
-  // 뒤꿈치 위 심지와 불꽃 (폭탄 표시)
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(hand.rot);
-  ctx.scale(hand.flip ? 1 : -1, 1);
-  ctx.strokeStyle = "#7a4a21";
-  ctx.lineWidth = 2.6 * SF;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(-w * 0.34, -h * 0.4);
-  ctx.quadraticCurveTo(-w * 0.46, -h * 0.72, -w * 0.38, -h * 0.92);
-  ctx.stroke();
-  var sparkR = (reduced ? 5.5 : 5.5 + Math.sin(timeNow * 22) * 1.6) * SF;
-  ctx.fillStyle = "#ff9d3c";
-  ctx.shadowColor = "rgba(255,157,60,.98)";
-  ctx.shadowBlur = 12 * SF;
-  drawStarShape(-w * 0.38, -h * 0.98, sparkR, reduced ? 0 : timeNow * 9);
-  ctx.fill();
-  ctx.fillStyle = "#fff3b0";
-  drawStarShape(-w * 0.38, -h * 0.98, sparkR * 0.5, reduced ? 0 : -timeNow * 7);
-  ctx.fill();
-  ctx.restore();
+  drawBombOnSlipper(cx, cy, h, hand.rot * 0.35, !hand.flip,
+                    "rgba(255,157,60,.98)", currentSlipper);
   // 손에 다시 나타나는 팝 순간에만 작은 반짝이가 둘레에 튄다
   if (hero && hero.bomberPopT > 0 && !reduced) {
     var popT = 1 - hero.bomberPopT / BOMBER_POP_DUR;
@@ -613,9 +600,12 @@ function drawWarriorSlipper(pose) {
   var grow = 1 + (warriorSizeMul() - 1) * 0.5;
   var w = 292 * k * Math.min(1.62, (pose.scale || 1) * grow),
       h = w * 236 / 432;
-  // 뒤꿈치가 손에 오도록 중심을 발가락 쪽으로 밀어 둔다
-  var cx = hx + Math.cos(hand.rot) * w * 0.26;
-  var cy = hy + Math.sin(hand.rot) * w * 0.26;
+  // 뒤꿈치가 손에 오도록 중심을 발가락 쪽으로 밀어 둔다. 예전보다
+  // 더 밀어서 큰 슬리퍼가 얼굴·몸을 덮어 캐릭터가 사라져 보이지
+  // 않게 한다(내려찍기 프레임 4만 땅에 닿는 위치를 유지).
+  var push = pose.frame === 4 ? 0.26 : 0.34;
+  var cx = hx + Math.cos(hand.rot) * w * push;
+  var cy = hy + Math.sin(hand.rot) * w * push;
   var pulse = reduced ? 0.92 : 0.86 + Math.sin(timeNow * 18) * 0.14;
   ctx.save();
   // 금빛 글로우 덩어리
@@ -641,7 +631,7 @@ function drawWarriorSlipper(pose) {
   ctx.strokeStyle = "#1b1b18";
   ctx.lineWidth = 2 * SF;
   ctx.beginPath();
-  var kx = -w * 0.3, ky = -h * 0.62, kw = Math.max(15 * SF, w * 0.085);
+  var kx = -w * 0.38, ky = -h * 0.3, kw = Math.max(13 * SF, w * 0.075);
   ctx.moveTo(kx - kw, ky + kw * 0.55);
   ctx.lineTo(kx - kw * 0.85, ky - kw * 0.5);
   ctx.lineTo(kx - kw * 0.3, ky + kw * 0.05);
@@ -721,8 +711,8 @@ function drawWarriorWhirlSlipper(pose) {
   ctx.fillStyle = "#ffd23e";
   ctx.strokeStyle = "#1b1b18";
   ctx.lineWidth = 2 * SF;
-  var kx = -toeFace * w * 0.3, ky = -h * 0.62;
-  var kw = Math.max(15 * SF, w * 0.085);
+  var kx = -toeFace * w * 0.38, ky = -h * 0.3;
+  var kw = Math.max(13 * SF, w * 0.075);
   ctx.beginPath();
   ctx.moveTo(kx - kw, ky + kw * 0.55);
   ctx.lineTo(kx - kw * 0.85, ky - kw * 0.5);
@@ -769,7 +759,7 @@ function heroFrameName() {
 function drawWings(pose) {
   if (ultWingT >= wingDur) return;
   var flapDown = !reduced && Math.floor(ultWingT * 7) % 2 === 1;
-  var img = imgCache["src/assets/wings/wing-" + (flapDown ? "down" : "up") + ".webp"];
+  var img = imgCache["assets/wings/wing-" + (flapDown ? "down" : "up") + ".webp"];
   if (!img || !img.complete || img.naturalWidth === 0) return;
   var w = 176 * SF, h = w * 380 / 580;
   // envelope: snap open with a slight overshoot, hold, fold + fade out
@@ -891,11 +881,363 @@ function drawAuraFront() {
   }
   ctx.restore();
 }
+// ---------- 방어 스킬 그림 ----------
+// 장착한 신발 그림(drawSlipperDesign)을 그대로 크게 써서, 방패·
+// 회전방패·순간이동 잔상이 전부 신발로 읽히게 하고, 연막 가장자리
+// 에도 신발이 삐죽 나와 폭탄술사 스킬로 읽히게 한다.
+function defenseFade(def) {
+  // 짧은 방어(전사 돌진 0.42초)는 페이드가 길면 신발이 대부분
+  // 반투명하게 보여 아예 안 보이는 것처럼 느껴진다. 지속시간에
+  // 비례해 짧게 켜고 끄고, 중간 구간은 완전히 불투명하게 둔다.
+  var fadeIn = Math.min(1, def.t / Math.min(0.12, def.dur * 0.12));
+  var fadeOut = Math.min(1, Math.max(0, def.dur - def.t) /
+                              Math.min(0.2, def.dur * 0.25));
+  return Math.max(0, Math.min(fadeIn, fadeOut));
+}
+function drawDefenseCrown(cx, cy, kw) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = "#ffd23e";
+  ctx.strokeStyle = "#1b1b18";
+  ctx.lineWidth = 2 * SF;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(-kw, kw * 0.55);
+  ctx.lineTo(-kw * 0.85, -kw * 0.5);
+  ctx.lineTo(-kw * 0.3, kw * 0.05);
+  ctx.lineTo(0, -kw * 0.78);
+  ctx.lineTo(kw * 0.3, kw * 0.05);
+  ctx.lineTo(kw * 0.85, -kw * 0.5);
+  ctx.lineTo(kw, kw * 0.55);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#ff4d6d";
+  ctx.beginPath();
+  ctx.arc(0, kw * 0.3, kw * 0.17, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+function drawDefenseGround() {
+  if (!hero || !hero.defense || state !== "playing") return;
+  var def = hero.defense;
+  var alpha = defenseFade(def);
+  if (alpha <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  if (def.job === "bomber") {
+    ctx.restore();
+    if (!def.burst) drawSmokeBombLanding(def); // 떨어질 자리 링 + 그림자
+    else drawSmokeCloud(false); // 캐릭터 뒤쪽 연막 뭉게구름
+    return;
+  }
+  if (def.job === "archer") {
+    var isArcher = true;
+    ctx.fillStyle = isArcher ? "rgba(46,230,168,.10)" : "rgba(255,157,60,.12)";
+    ctx.beginPath();
+    ctx.ellipse(hero.x, hero.y - 4, def.radius, def.radius * 0.72, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = isArcher ? "rgba(46,230,168,.9)" : "rgba(255,157,60,.95)";
+    ctx.lineWidth = 3.2 * SF;
+    ctx.setLineDash([11 * SF, 8 * SF]);
+    ctx.lineDashOffset = reduced ? 0 : -timeNow * (isArcher ? 46 : 24);
+    ctx.beginPath();
+    ctx.ellipse(hero.x, hero.y - 4, def.radius, def.radius * 0.72, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = alpha * 0.55;
+    ctx.strokeStyle = isArcher ? "#a7f3d0" : "#ffd23e";
+    ctx.lineWidth = 1.8 * SF;
+    ctx.beginPath();
+    ctx.ellipse(hero.x, hero.y - 4, def.radius * 0.78,
+                def.radius * 0.78 * 0.72, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (def.job === "mage") {
+    ctx.strokeStyle = pal().lightRing;
+    ctx.lineWidth = 3 * SF;
+    ctx.setLineDash([8 * SF, 7 * SF]);
+    ctx.lineDashOffset = reduced ? 0 : -timeNow * 34;
+    ctx.beginPath();
+    ctx.ellipse(hero.x, hero.y - 3, 52 * SF, 17 * SF, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  } else if (def.job === "warrior") {
+    ctx.fillStyle = "rgba(255,210,62,.16)";
+    ctx.beginPath();
+    ctx.ellipse(hero.x + def.dx * 44 * SF, hero.y - 3 + def.dy * 22 * SF,
+                62 * SF, 24 * SF, Math.atan2(def.dy, def.dx), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+function drawArcherOrbit(frontPass) {
+  var def = hero.defense;
+  var alpha = defenseFade(def);
+  if (alpha <= 0) return;
+  for (var i = 0; i < 3; i++) {
+    var a = def.angle + i * (Math.PI * 2 / 3);
+    var depth = Math.sin(a);
+    if ((depth >= 0) !== !!frontPass) continue;
+    var x = hero.x + Math.cos(a) * def.radius;
+    var y = heroCenterY() + depth * def.radius * 0.72;
+    var w = 58 * SF * (0.82 + (depth + 1) * 0.14);
+    ctx.save();
+    ctx.globalAlpha = alpha * (depth >= 0 ? 1 : 0.72);
+    var glow = ctx.createRadialGradient(x, y, 3 * SF, x, y, w * 0.72);
+    glow.addColorStop(0, "rgba(46,230,168,.42)");
+    glow.addColorStop(0.58, "rgba(46,230,168,.16)");
+    glow.addColorStop(1, "rgba(46,230,168,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, y, w * 0.72, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = alpha * (depth >= 0 ? 1 : 0.78);
+    drawSlipperDesign(x, y, w, a + Math.PI / 2, def.design,
+                      "rgba(46,230,168,.98)", 1, Math.cos(a) >= 0);
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = "#ffffff";
+    drawStarShape(x + w * 0.34, y - w * 0.3, 6 * SF,
+                  reduced ? 0 : timeNow * 7 + i);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+// 전사 방패돌진 그림: 수직으로 세운 왕슬리퍼 + 금빛 방패판.
+// 큰 방패를 손에 든 모습이라 방패 높이를 캐릭터 키(머리끝~발밑,
+// 약 94*SF)에 맞추고, 어느 방향으로 돌진해도 몸 옆 앞쪽에 세워
+// 캐릭터를 덮지 않는다. 위/아래 돌진에서 방패를 몸 위·아래에
+// 두면 캐릭터가 방패와 글자에 가려 사라져 보였다(PC 키보드
+// 위쪽 돌진에서 특히). 방향은 바닥 빛·궤적·이동으로 읽힌다.
+function drawWarriorShield() {
+  var def = hero.defense;
+  var alpha = defenseFade(def);
+  if (alpha <= 0) return;
+  var pop = reduced ? 1 : 0.9 + 0.1 * Math.min(1, def.t / 0.1);
+  var side = def.dx > 0.18 ? 1 : def.dx < -0.18 ? -1 : hero.face;
+  var cx = hero.x + side * Math.max(54, Math.abs(def.dx) * 68) * SF;
+  var cy = hero.y - 47 * SF; // 방패 중심 = 캐릭터 키의 절반 높이
+  // 슬리퍼를 화면에서 수직으로 세워 방패처럼 앞을 막는다: 어느
+  // 방향으로 돌진해도 발가락이 위로 서고, 밑창이 몸 반대쪽을
+  // 향하게 뒤집는다. 그림 안 여백까지 감안한 길이라 보이는
+  // 높이가 캐릭터 키와 같아진다.
+  var w = 104 * SF * pop;
+  var slipperFlip = side > 0;
+  var slipperRot = slipperFlip ? -Math.PI / 2 : Math.PI / 2;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(cx, cy);
+  ctx.scale(slipperFlip ? 1 : -1, 1);
+  // 금빛 방패판: 세운 슬리퍼 뒤에 깔리는 세로 방패. 위아래 끝이
+  // 머리끝·발밑과 같은 높이에 오게 캐릭터 키만큼만 세운다.
+  var shieldGrad = ctx.createLinearGradient(-32 * SF, 0, 38 * SF, 0);
+  shieldGrad.addColorStop(0, "rgba(255,210,62,.16)");
+  shieldGrad.addColorStop(0.62, "rgba(255,210,62,.36)");
+  shieldGrad.addColorStop(1, "rgba(255,248,214,.54)");
+  ctx.fillStyle = shieldGrad;
+  ctx.strokeStyle = "rgba(255,210,62,.98)";
+  ctx.lineWidth = 4 * SF;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(13 * SF, -47 * SF);
+  ctx.quadraticCurveTo(38 * SF, -28 * SF, 36 * SF, 0);
+  ctx.quadraticCurveTo(38 * SF, 28 * SF, 13 * SF, 47 * SF);
+  ctx.quadraticCurveTo(-22 * SF, 35 * SF, -30 * SF, 0);
+  ctx.quadraticCurveTo(-22 * SF, -35 * SF, 13 * SF, -47 * SF);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = "rgba(255,255,255,.9)";
+  ctx.lineWidth = 2 * SF;
+  ctx.beginPath();
+  ctx.moveTo(10 * SF, -39 * SF);
+  ctx.quadraticCurveTo(28 * SF, -23 * SF, 26 * SF, 0);
+  ctx.quadraticCurveTo(28 * SF, 23 * SF, 10 * SF, 39 * SF);
+  ctx.stroke();
+  ctx.restore();
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  drawSlipperDesign(cx, cy, w, slipperRot, def.design,
+                    "rgba(255,210,62,.98)", 1, slipperFlip);
+  ctx.restore();
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  // 왕관(왕슬리퍼 표시)은 세운 슬리퍼 위쪽 끝에 얹어 붙인다.
+  // 떨어져 떠 있으면 캐릭터 앞에 왕관만 있는 것처럼 보인다.
+  drawDefenseCrown(cx, cy - w * 0.42,
+                   Math.max(13 * SF, w * 0.1));
+  ctx.fillStyle = "#ffffff";
+  drawStarShape(cx + side * 38 * SF, cy - w * 0.28,
+                8 * SF, reduced ? 0 : timeNow * 8);
+  ctx.fill();
+  ctx.restore();
+}
+function drawDefenseBack() {
+  if (!hero || !hero.defense || state !== "playing") return;
+  if (hero.defense.job === "archer") drawArcherOrbit(false);
+  // 전사 방패는 몸 옆에 세우므로 방향과 상관없이 앞 레이어에서
+  // 그린다(drawDefenseFront). 몸 뒤에 그리면 위쪽 돌진 때
+  // 캐릭터에 가려 신발이 안 보였다.
+}
+function drawDefenseFront() {
+  if (!hero || !hero.defense || state !== "playing") return;
+  var def = hero.defense;
+  var alpha = defenseFade(def);
+  if (alpha <= 0) return;
+  if (def.job === "archer") {
+    drawArcherOrbit(true);
+    return;
+  }
+  if (def.job === "warrior") {
+    drawWarriorShield();
+    return;
+  }
+  if (def.job === "mage") {
+    var P = pal();
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.9;
+    ctx.strokeStyle = P.lightRing;
+    ctx.lineWidth = 3.2 * SF;
+    ctx.setLineDash([9 * SF, 7 * SF]);
+    ctx.lineDashOffset = reduced ? 0 : -timeNow * 42;
+    ctx.beginPath();
+    ctx.ellipse(hero.x, heroCenterY(), 54 * SF, 62 * SF, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    for (var i = 0; i < 4; i++) {
+      var a = (reduced ? 0.7 : timeNow * 4.6) + i * (Math.PI / 2);
+      ctx.fillStyle = i % 2 ? "#ffffff" : P.light;
+      drawStarShape(hero.x + Math.cos(a) * 54 * SF,
+                    heroCenterY() + Math.sin(a) * 62 * SF,
+                    7 * SF, reduced ? 0 : -timeNow * 6 + i);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.88;
+    drawSlipperDesign(hero.x + hero.face * 42 * SF, hero.y - 24 * SF,
+                      54 * SF, hero.face * -0.22, def.design,
+                      P.lightRing, 1, hero.face > 0);
+    ctx.restore();
+    return;
+  }
+  if (def.job === "bomber") {
+    if (!def.burst) drawSmokeBombThrow(def); // 바닥으로 날아가는 폭탄
+    else drawSmokeCloud(true); // 앞쪽 연기 자락만 옅게 (캐릭터는 보인다)
+  }
+}
+// 던져진 연막폭탄의 지금 자리: 손 높이에서 발 앞 바닥으로
+// 포물선을 그리며 떨어진다. 얼굴 그림이라 빙글 돌리지 않고
+// 떨어지는 쪽으로 기울며 살짝 흔들린다. 바닥에 닿은 뒤 짧은
+// 찰나에는 찌그러졌다가(squash) 펑 터진다.
+function smokeBombPos(def) {
+  var fp = Math.min(1, def.t / Math.max(0.01, def.flightDur));
+  var lx = def.x, ly = def.y - 18 * SF; // 바닥에 앉은 폭탄 중심
+  var x = def.sx + (lx - def.sx) * (1 - Math.pow(1 - fp, 2));
+  var y = def.sy + (ly - def.sy) * Math.pow(fp, 1.55)
+        - Math.sin(fp * Math.PI) * (reduced ? 8 : 30) * SF;
+  var settle = def.t > def.flightDur
+    ? Math.min(1, (def.t - def.flightDur) /
+                  Math.max(0.01, def.throwDur - def.flightDur)) : 0;
+  if (settle > 0) { x = lx; y = ly; }
+  return {
+    x: x, y: y, fp: fp, settle: settle,
+    h: (50 + fp * 10) * SF,
+    rot: reduced ? def.dx * 0.12
+         : def.dx * (-0.3 + fp * 0.62) + Math.sin(def.t * 22) * 0.07,
+    squash: settle > 0 && !reduced
+      ? 1 - Math.sin(settle * Math.PI) * 0.24 : 1
+  };
+}
+// 떨어질 자리 표시: 바닥 링이 좁아지며 착지를 예고하고, 폭탄
+// 그림자가 다가올수록 진해지고 커져 높이가 읽힌다.
+function drawSmokeBombLanding(def) {
+  var bp = smokeBombPos(def);
+  var alpha = 1; // 던지는 폭탄·착지 링은 처음부터 또렷하게
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  var ringR = (58 - bp.fp * 24) * SF;
+  ctx.strokeStyle = "rgba(207,200,232,.9)";
+  ctx.lineWidth = 2.6 * SF;
+  ctx.setLineDash([8 * SF, 6 * SF]);
+  ctx.lineDashOffset = reduced ? 0 : -timeNow * 30;
+  ctx.beginPath();
+  ctx.ellipse(def.x, def.y, ringR, ringR * 0.34, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  var heightFrac = Math.max(0, Math.min(1,
+    (def.y - 18 * SF - bp.y) / (64 * SF)));
+  ctx.fillStyle = "rgba(8,6,18," + (0.42 - heightFrac * 0.2).toFixed(3) + ")";
+  ctx.beginPath();
+  ctx.ellipse(bp.x, def.y, (30 - heightFrac * 11) * SF,
+              (9 - heightFrac * 3.5) * SF, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+function drawSmokeBombThrow(def) {
+  var bp = smokeBombPos(def);
+  var alpha = 1;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(bp.x, bp.y);
+  if (bp.squash !== 1) ctx.scale(2 - bp.squash, bp.squash);
+  drawBombOnSlipper(0, 0, bp.h, bp.rot, def.dx < 0,
+                    "rgba(207,200,232,.98)", def.design);
+  ctx.restore();
+}
+// 연막폭탄 연기: 터뜨린 자리에 뭉게구름이 깔린다. 뒤쪽 구름은
+// 캐릭터 뒤에 진하게, 앞쪽 자락은 가장자리에만 옅게 그려서
+// 숨어 있어도 플레이어가 캐릭터를 놓치지 않게 한다.
+function drawSmokeCloud(frontPass) {
+  var def = hero.defense;
+  var alpha = defenseFade(def);
+  if (alpha <= 0) return;
+  // 연막 나이는 터진 순간부터 잰다(던지는 시간은 빼고)
+  var growT = Math.min(1, Math.max(0, def.t - (def.throwDur || 0)) / 0.35);
+  var grow = 0.35 + 0.65 * (1 - Math.pow(1 - growT, 3));
+  var R = def.radius * grow;
+  var cx = def.x, cy = def.y - 30 * SF;
+  var n = frontPass ? 10 : 16;
+  ctx.save();
+  for (var i = 0; i < n; i++) {
+    // 황금각으로 흩뿌려 매 프레임 같은 자리에 같은 구름이 앉는다
+    var a = i * 2.399 + (frontPass ? 1.1 : 0);
+    var frac = frontPass ? 0.72 + (i % 3) * 0.13
+                         : Math.sqrt((i + 0.5) / n);
+    var drift = reduced ? 0 : Math.sin(timeNow * 0.9 + i * 1.7) * 9 * SF;
+    var px = cx + Math.cos(a) * R * frac + drift;
+    var py = cy + Math.sin(a) * R * 0.62 * frac +
+             (reduced ? 0 : Math.cos(timeNow * 0.7 + i * 2.3) * 5 * SF);
+    var pr = (30 + (i % 4) * 8) * SF * grow *
+             (reduced ? 1 : 1 + Math.sin(timeNow * 1.6 + i) * 0.07);
+    var tone = i % 3 === 0 ? "230,224,255"
+             : i % 3 === 1 ? "207,200,232" : "168,160,200";
+    var pa = alpha * (frontPass ? 0.30 : 0.52);
+    var grad = ctx.createRadialGradient(px, py - pr * 0.25, pr * 0.15,
+                                        px, py, pr);
+    grad.addColorStop(0, "rgba(" + tone + "," + pa.toFixed(3) + ")");
+    grad.addColorStop(0.72, "rgba(" + tone + "," + (pa * 0.72).toFixed(3) + ")");
+    grad.addColorStop(1, "rgba(" + tone + ",0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(px, py, pr, pr * 0.78, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (frontPass) {
+    // 연막 가장자리에 장착 신발이 삐죽 나와 있다
+    ctx.globalAlpha = alpha * 0.92;
+    drawSlipperDesign(cx + R * 0.58, def.y - 8 * SF, 46 * SF, -0.16,
+                      def.design, "rgba(207,200,232,.95)", 1, true);
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
 function drawHero() {
   var h = 100 * SF;
   // 직업 공격 포즈 중에는 포즈 시트 프레임(320 캔버스)을 목표 방향으로
   // 반전+기울여 그리고, 그 외에는 기존 캐릭터 시트를 그대로 쓴다.
-  // 빛 무기(빛 활/금빛 왕슬리퍼/보랏빛 별/주황빛 폭탄슬리퍼)도 같은
+  // 빛 무기(빛 활/금빛 왕슬리퍼/보랏빛 별/주황빛 폭탄)도 같은
   // 변환을 따른다. 전사 회전 베기는 옆모습/앞모습/뒷모습 프레임을
   // 각도에 맞춰 잇는다.
   var pose = archerPose() || warriorPose() || magePose() || bomberPose();
@@ -920,8 +1262,11 @@ function drawHero() {
     ctx.fill();
     ctx.restore();
   }
+  // 연막 속에서도 캐릭터는 그대로 그린다(앞쪽 연기 자락만 옅게
+  // 덮인다). 사라져 보이면 플레이어가 자기 위치를 놓친다.
   drawAura(pose);
   drawWings(pose); // 필살기 때만 펼쳐지는 날개 (평소엔 접혀 있음)
+  drawDefenseBack(); // 궁수 회전방패 뒤쪽 슬리퍼
   var img = pose && pose.bodyFrame ? heroImg(pose.bodyFrame)
           : pose ? (pose.job === "warrior" ? warriorImg(pose.frame)
                   : pose.job === "archer" ? archerImg(pose.frame)
@@ -933,7 +1278,7 @@ function drawHero() {
     if (!img || !img.complete || img.naturalWidth === 0) { drawAuraFront(); return; }
   }
   // 공격 포즈가 없을 때만 평소 무기를 그린다(공격 중 중복 표시 없음).
-  // 왕슬리퍼·보랏빛 별·폭탄슬리퍼는 캐릭터 앞 레이어(가장 위쪽)에
+  // 왕슬리퍼·보랏빛 별·폭탄는 캐릭터 앞 레이어(가장 위쪽)에
   // 그려 들고 있는 모습이 보이게 하고, 궁수 빛 활은 얼굴 뒤 레이어에
   // 그려 얼굴을 가리지 않게 한다(평소·공격 모두 같은 순서).
   var carry = pose ? null : carryWeaponPose();
@@ -945,8 +1290,11 @@ function drawHero() {
     if (pose.depth < 0) drawWarriorWhirlSlipper(pose); // 뒤쪽에서는 몸 뒤
   }
   ctx.save();
-  if (hero.invuln > 0 && hero.hitT <= 0 && !hero.action && state === "playing") {
-    ctx.globalAlpha = Math.floor(timeNow * 14) % 2 === 0 ? 0.45 : 0.9;
+  if (hero.invuln > 0 && hero.hitT <= 0 && !hero.action && !hero.defense &&
+      state === "playing") {
+    ctx.globalAlpha = Math.floor(timeNow * 14) % 2 === 0 ? 0.62 : 0.92;
+  } else if (state === "playing" && heroInSmoke()) {
+    ctx.globalAlpha = 0.86; // 숨어 있는 느낌만 살짝, 위치는 또렷하게
   }
   if (pose && pose.whirl) {
     // 회전 베기: 발밑을 축으로 이동 방향 기울기를 주고, 각도에 따라
@@ -969,15 +1317,21 @@ function drawHero() {
   ctx.drawImage(img, -w / 2, -imgH, w, imgH);
   ctx.imageSmoothingEnabled = true;
   // 앞 레이어 무기: 전사 왕슬리퍼(회전 베기는 몸 앞/뒤 깊이에 따라
-  // 따로 그린다)·마법사 보랏빛 별·폭탄술사 폭탄슬리퍼.
-  if (pose && pose.job === "warrior" && !pose.whirl) drawWarriorSlipper(pose);
+  // 따로 그린다)·마법사 보랏빛 별·폭탄술사 폭탄.
+  // 방패돌진·연막 던지기 때는 큰 방어 그림이 무기 대신 앞에 선다.
+  // 단 방어 그림이 실제로 떠 있는 동안만 손 무기를 숨긴다: 준비
+  // 동작과 방어 종료 뒤 마무리까지 숨기면 신발이 아예 안 보인다.
+  var defensePose = hero.action && hero.action.kind === "lime" &&
+                    !!hero.defense;
+  if (pose && pose.job === "warrior" && !pose.whirl && !defensePose) drawWarriorSlipper(pose);
   else if (pose && pose.job === "mage") drawMageStar(pose);
-  else if (pose && pose.job === "bomber") drawBomberSlipper(pose);
+  else if (pose && pose.job === "bomber" && !defensePose) drawBomberSlipper(pose);
   else if (carry && carry.job === "warrior") drawWarriorSlipper(carry);
   else if (carry && carry.job === "mage") drawMageStar(carry);
   else if (carry && carry.job === "bomber") drawBomberSlipper(carry);
   ctx.restore();
   if (pose && pose.whirl && pose.depth >= 0) drawWarriorWhirlSlipper(pose);
+  drawDefenseFront();
   drawAuraFront();
 }
 function deathSeqFrame(m) {
@@ -1194,7 +1548,7 @@ function drawEnemyProjectile(p) {
     ctx.restore();
     return;
   }
-  var img = imgCache[p.queen ? "src/assets/boss-queen/blob.webp" : "src/assets/monster-spit/blob.webp"];
+  var img = imgCache[p.queen ? "assets/boss-queen/blob.webp" : "assets/monster-spit/blob.webp"];
   var ang = Math.atan2(p.vy, p.vx);
   var wob = reduced ? 1 : 1 + Math.sin(p.life * 18) * 0.07;
   ctx.save();
@@ -1792,7 +2146,8 @@ function drawParticles(groundPass) {
                           "rgba(46,230,168,.98)");
       }
     } else if (p.type === "bombdrop") {
-      // 큰 폭탄슬리퍼 낙하: 그림자·착탄 링이 좁아지며 폭발 직전까지
+      // 큰 폭탄 낙하: 그림자·착탄 링이 좁아지며 폭발 직전까지.
+      // 얼굴이 있는 그림이라 회전 대신 살짝 흔들리며 떨어진다.
       ctx.globalAlpha = 1;
       var bt2 = Math.min(1, t);
       var dropY = p.y - (1 - bt2 * bt2) * 310 * SF;
@@ -1807,34 +2162,9 @@ function drawParticles(groundPass) {
       ctx.ellipse(p.x, p.y + 10 * SF, p.size * (0.62 - bt2 * 0.24),
                   p.size * (0.2 - bt2 * 0.07), 0, 0, Math.PI * 2);
       ctx.stroke();
-      var brot = p.rot + (reduced ? 0 : p.life * p.vr);
-      drawSlipperDesign(p.x, dropY, p.size, brot, p.design,
-                        "rgba(255,122,26,.98)");
-      ctx.save();
-      ctx.translate(p.x, dropY);
-      ctx.rotate(brot);
-      ctx.fillStyle = "#272136";
-      ctx.strokeStyle = "#1b1b18";
-      ctx.lineWidth = 2.4 * SF;
-      ctx.beginPath();
-      ctx.arc(p.size * 0.06, -p.size * 0.1, p.size * 0.21, 0, Math.PI * 2);
-      ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = "#ffd23e";
-      ctx.lineWidth = 3 * SF;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(p.size * 0.13, -p.size * 0.28);
-      ctx.quadraticCurveTo(p.size * 0.26, -p.size * 0.42, p.size * 0.35, -p.size * 0.34);
-      ctx.stroke();
-      ctx.fillStyle = "#ffd23e";
-      drawStarShape(p.size * 0.37, -p.size * 0.34,
-                    (reduced ? 8 : 8 + Math.sin(timeNow * 26) * 2.5) * SF, timeNow * 9);
-      ctx.fill();
-      ctx.fillStyle = "rgba(255,255,255,.88)";
-      ctx.beginPath();
-      ctx.arc(-p.size * 0.02, -p.size * 0.17, p.size * 0.055, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      drawBombOnSlipper(p.x, dropY, p.size * 0.95,
+                        reduced ? 0 : Math.sin(p.life * 9 + p.rot) * 0.16,
+                        p.vr < 0, "rgba(255,122,26,.98)", p.design);
     } else if (p.type === "giantslipper") {
       // 전사 필살기: 거대한 금빛 왕슬리퍼가 화면 위에서 내려찍힌다
       var gw = p.size, gh = gw * 236 / 432;
@@ -1890,7 +2220,7 @@ function drawParticles(groundPass) {
       ctx.fillStyle = "#ffd23e";
       ctx.strokeStyle = "#1b1b18";
       ctx.lineWidth = 3 * SF;
-      var kw2 = gw * 0.11, kx2 = -gw * 0.3, ky2 = -gh * 0.62;
+      var kw2 = gw * 0.1, kx2 = -gw * 0.37, ky2 = -gh * 0.34;
       ctx.beginPath();
       ctx.moveTo(kx2 - kw2, ky2 + kw2 * 0.55);
       ctx.lineTo(kx2 - kw2 * 0.85, ky2 - kw2 * 0.5);
@@ -1944,6 +2274,29 @@ function drawParticles(groundPass) {
       drawStarShape(0, 0, p.size * 0.58, 0);
       ctx.fill(); ctx.stroke();
       ctx.restore();
+    } else if (p.type === "defenseshoe") {
+      // 마법사 순간이동 신발 잔상: 장착 신발 그림이 빛 색으로 사라진다
+      ctx.globalAlpha = Math.max(0, (1 - t) * 0.92);
+      drawSlipperDesign(p.x, p.y, p.size * (1 + t * 0.22), p.rot,
+                        p.design, p.color, 1, p.face > 0);
+      ctx.fillStyle = "#ffffff";
+      drawStarShape(p.x + p.face * p.size * 0.34, p.y - p.size * 0.28,
+                    7 * SF * (1 - t * 0.4), reduced ? 0 : timeNow * 8);
+      ctx.fill();
+    } else if (p.type === "smoke") {
+      // 연막 연기 한 덩이: 부드럽게 커지며 흩어진다
+      var sIn = Math.min(1, t / 0.18);
+      ctx.globalAlpha = Math.max(0, sIn * (1 - t) * 0.5);
+      var sr2 = p.size * (0.55 + t * 0.85);
+      var sg = ctx.createRadialGradient(p.x, p.y - sr2 * 0.25, sr2 * 0.15,
+                                        p.x, p.y, sr2);
+      sg.addColorStop(0, "rgba(" + p.color + ",.9)");
+      sg.addColorStop(0.72, "rgba(" + p.color + ",.55)");
+      sg.addColorStop(1, "rgba(" + p.color + ",0)");
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, sr2, sr2 * 0.78, 0, 0, Math.PI * 2);
+      ctx.fill();
     } else { // dot
       ctx.fillStyle = p.color;
       ctx.beginPath();
@@ -2059,6 +2412,7 @@ function draw() {
   drawBackground();
   drawParticles(true); // ground crack/glow under the characters
   drawBossTelegraph();
+  drawDefenseGround();
   var entities = monsters.map(function (m) { return { y: m.y, draw: function () { drawMonster(m); } }; });
   if (state !== "ready") entities.push({ y: hero.y, draw: drawHero });
   entities.sort(function (a, b) { return a.y - b.y; });
@@ -2108,4 +2462,461 @@ function loop(ts) {
   draw();
 }
 
+// ---------- Supabase 연동 ----------
+// 아직 키를 넣지 않은 상태라 지금은 기기 기록(localStorage)만 쓴다.
+// 연결하면 게스트도 랭킹 등록이 된다: 닉네임을 등록하는 순간 익명
+// 계정(anonymous sign-in)이 자동으로 만들어져 그 계정으로 랭킹 행이
+// 올라가고, 나중에 카카오·구글로 로그인하면 익명 계정에 그대로
+// 연결(linkIdentity)돼서 닉네임·기록이 이어진다.
+// 연결하려면 아래 두 가지만 하면 된다.
+// 1) SUPABASE_CONFIG에 프로젝트 URL과 anon(publishable) 키를 넣기.
+//    anon 키는 공개돼도 되는 키다. service_role 키는 절대 넣지 마라.
+// 2) Supabase 대시보드 SQL Editor에서 아래 SQL을 한 번 실행하고,
+//    Authentication > Providers에서 Kakao·Google·Anonymous sign-ins를
+//    켜고, Authentication > Settings에서 Manual linking을 켜고,
+//    URL Configuration에 이 게임 주소(redirect URL)를 등록하기.
+//
+//   create table public.player_saves (
+//     user_id uuid primary key references auth.users(id) on delete cascade,
+//     nickname text not null default '',
+//     coins integer not null default 0,
+//     growth jsonb,        -- 레벨·경험치·능력치(카드 강화)
+//     progress jsonb,      -- 던전 해금·클리어
+//     ranking jsonb,       -- 랭킹 최고 기록 + 닉네임
+//     records jsonb,       -- 최고기록(레벨·처치·생존·클리어)
+//     updated_at timestamptz not null default now()
+//   );
+//   create table public.ranking_entries (
+//     user_id uuid primary key references auth.users(id) on delete cascade,
+//     nickname text not null,
+//     nickname_norm text generated always as
+//       (lower(regexp_replace(nickname, '\s+', '', 'g'))) stored,
+//     score integer not null default 0,
+//     best jsonb,
+//     updated_at timestamptz not null default now(),
+//     constraint ranking_nickname_len
+//       check (char_length(nickname) between 2 and 12),
+//     constraint ranking_nickname_no_jamo
+//       check (nickname !~ '[ㄱ-ㅎㅏ-ㅣ]'),
+//     constraint ranking_nickname_not_digits
+//       check (nickname !~ '^[0-9 _-]+$'),
+//     constraint ranking_nickname_clean
+//       check (nickname_norm !~
+//         '(시발|씨발|병신|지랄|좆|존나|개새끼|새끼|씹|미친놈|미친년|또라이|등신|걸레|창녀|섹스|자지|보지|야동|포르노|운영자|관리자|admin|official|fuck|shit|bitch)')
+//   );
+//   -- 닉네임 중복 금지 (대소문자·공백 차이만 있는 이름도 중복)
+//   create unique index ranking_nickname_norm_key
+//     on public.ranking_entries (nickname_norm);
+//   alter table public.player_saves enable row level security;
+//   alter table public.ranking_entries enable row level security;
+//   create policy "own save read" on public.player_saves
+//     for select using (auth.uid() = user_id);
+//   create policy "own save insert" on public.player_saves
+//     for insert with check (auth.uid() = user_id);
+//   create policy "own save update" on public.player_saves
+//     for update using (auth.uid() = user_id)
+//     with check (auth.uid() = user_id);
+//   create policy "ranking read all" on public.ranking_entries
+//     for select using (true);
+//   create policy "own ranking insert" on public.ranking_entries
+//     for insert with check (auth.uid() = user_id);
+//   create policy "own ranking update" on public.ranking_entries
+//     for update using (auth.uid() = user_id)
+//     with check (auth.uid() = user_id);
+//
+//   이미 예전 SQL로 ranking_entries를 만들었다면 이것만 추가 실행
+//   (중복 닉네임이 이미 있으면 unique index 생성이 실패하니 먼저 정리):
+//   alter table public.ranking_entries
+//     add column if not exists nickname_norm text generated always as
+//       (lower(regexp_replace(nickname, '\s+', '', 'g'))) stored;
+//   create unique index if not exists ranking_nickname_norm_key
+//     on public.ranking_entries (nickname_norm);
+//
+// 키가 없으면 라이브러리도 불러오지 않는다. 로그인하면 서버 기록과
+// 기기 기록을 합쳐서(코인·레벨·기록은 큰 쪽, 던전 해금은 합집합)
+// 양쪽에 다시 저장하므로, 게스트로 놀던 기록이 사라지지 않는다.
+// SUPABASE_CONFIG는 루트의 config.js에서 로드됨
+var CloudSync = (function () {
+  var client = null, user = null, libPromise = null, pushTimer = null;
+  function configured() {
+    return !!(SUPABASE_CONFIG.url && SUPABASE_CONFIG.anonKey);
+  }
+  function loadLib() {
+    if (window.supabase) return Promise.resolve(window.supabase);
+    if (!libPromise) {
+      libPromise = new Promise(function (resolve, reject) {
+        var s = document.createElement("script");
+        // 버전 고정: 떠다니는 @2를 쓰면 바뀐 외부 코드가 로그인
+        // 세션에 접근할 수 있어 정확한 버전으로 못 박는다
+        s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0";
+        s.onload = function () { resolve(window.supabase); };
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+    return libPromise;
+  }
+  function ensureClient() {
+    if (client) return Promise.resolve(client);
+    return loadLib().then(function (lib) {
+      client = lib.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
+      return client;
+    });
+  }
+  // 지금 기기 기록을 서버 행 모양으로 모은다
+  function collect() {
+    var ranking = Ranking.load();
+    ranking.nickname = validNicknameOf(ranking);
+    return {
+      nickname: ranking.nickname,
+      coins: loadTotalCoins(),
+      growth: growthState,
+      progress: progressState,
+      ranking: ranking,
+      records: Records.load()
+    };
+  }
+  // 서버 기록을 기기 기록과 합쳐서 적용한다 (어느 쪽도 잃지 않게)
+  function applyRemote(row) {
+    if (!row) return;
+    var local = collect();
+    try {
+      saveTotalCoins(Math.max(local.coins, Math.floor(Number(row.coins) || 0)));
+      var rg = row.growth, lg = local.growth;
+      if (rg && (Number(rg.level) > Number(lg.level)
+          || (Number(rg.level) === Number(lg.level)
+              && Number(rg.exp) > Number(lg.exp)))) {
+        window.localStorage.setItem(GROWTH_STORAGE_KEY, JSON.stringify(rg));
+        growthState = loadGrowth();
+      }
+      var rp = row.progress;
+      if (rp && Array.isArray(rp.unlocked)) {
+        rp.unlocked.forEach(function (id) {
+          if (DUNGEONS[id] && progressState.unlocked.indexOf(id) < 0) {
+            progressState.unlocked.push(id);
+          }
+        });
+        if (rp.cleared && typeof rp.cleared === "object") {
+          DUNGEON_ORDER.forEach(function (id) {
+            if (rp.cleared[id]) progressState.cleared[id] = true;
+          });
+        }
+        saveProgress(progressState);
+        progressState = loadProgress();
+      }
+      var rr = row.records, lr = local.records;
+      if (rr) {
+        var merged = { version: 1, updatedAt: new Date().toISOString() };
+        ["bestLevel", "bestKills", "bestTimeSec", "clears"].forEach(function (k) {
+          merged[k] = Math.max(Math.floor(Number(lr[k]) || 0),
+                               Math.floor(Number(rr[k]) || 0));
+        });
+        window.localStorage.setItem(Records.KEY, JSON.stringify(merged));
+      }
+      var rk = row.ranking, lk = local.ranking;
+      // 서버 닉네임도 규칙 검사를 통과한 것만 받아온다
+      var remoteNick = "";
+      [rk && rk.nickname, row.nickname].forEach(function (n) {
+        var c = NicknameRules.check(n);
+        if (!remoteNick && c.ok) remoteNick = c.name;
+      });
+      if (rk) {
+        var best = lk.best;
+        if (rk.best && (!best || Number(rk.best.score) > Number(best.score))) {
+          best = rk.best;
+        }
+        window.localStorage.setItem(Ranking.KEY, JSON.stringify({
+          version: 1,
+          nickname: remoteNick || lk.nickname || "",
+          best: best,
+          updatedAt: new Date().toISOString()
+        }));
+      } else if (remoteNick && !lk.nickname) {
+        Ranking.setNickname(remoteNick);
+      }
+    } catch (err) { /* 합치기 실패해도 기기 기록은 그대로 둔다 */ }
+    if (typeof refreshTotalCoins === "function") refreshTotalCoins();
+    renderStartRecords();
+  }
+  // 세션만 확인한다. 없다고 계정을 만들지는 않는다.
+  function currentSessionUser() {
+    if (user) return Promise.resolve(user);
+    return ensureClient().then(function (c) {
+      return c.auth.getSession().then(function (res) {
+        var session = res && res.data ? res.data.session : null;
+        if (session && session.user) user = session.user;
+        return user;
+      }, function () { return null; });
+    });
+  }
+  // 게스트 랭킹 등록용 익명 계정: 닉네임을 등록할 때만 만든다.
+  // 이미 세션(게스트든 로그인이든)이 있으면 그대로 쓴다.
+  function ensureGuestSession() {
+    return currentSessionUser().then(function (u) {
+      if (u) return u;
+      return client.auth.signInAnonymously().then(function (res) {
+        if (res && res.error) throw res.error;
+        user = res && res.data ? res.data.user : null;
+        return user;
+      });
+    });
+  }
+  function rankingRow(data) {
+    var best = data.ranking.best;
+    return {
+      user_id: user.id, nickname: data.nickname,
+      score: best ? best.score : 0, best: best || null,
+      updated_at: new Date().toISOString()
+    };
+  }
+  function isDuplicateError(err) {
+    return !!err && (err.code === "23505"
+      || /duplicate|unique/i.test(String(err.message || "")));
+  }
+  function push() {
+    if (!configured()) return Promise.resolve(false);
+    // 로그인했거나 닉네임이 등록된 게스트만 서버에 올린다
+    if (!user && !validNicknameOf(Ranking.load()))
+      return Promise.resolve(false);
+    return ensureGuestSession().then(function () {
+      if (!user) return false;
+      var data = collect();
+      var saveRow = Object.assign({ user_id: user.id,
+        updated_at: new Date().toISOString() }, data);
+      var jobs = [client.from("player_saves").upsert(saveRow)];
+      // 기록이 아직 없어도 닉네임 행을 올려 이름을 내 것으로 잡아둔다
+      // (score 0인 행은 랭킹 목록에 뜨지 않는다)
+      if (data.nickname)
+        jobs.push(client.from("ranking_entries").upsert(rankingRow(data)));
+      return Promise.all(jobs).then(function (results) {
+        if (results.some(function (r) { return r && isDuplicateError(r.error); }))
+          document.dispatchEvent(new CustomEvent("ranking-duplicate"));
+        return !results.some(function (r) { return r && r.error; });
+      });
+    }).then(function (ok) { return ok; }, function () { return false; });
+  }
+  // 저장이 잦은 게임이라 1.5초 조용해진 뒤 한 번만 올린다
+  function schedule() {
+    if (!configured()) return;
+    if (!user && !validNicknameOf(Ranking.load())) return;
+    if (pushTimer) clearTimeout(pushTimer);
+    pushTimer = setTimeout(function () { pushTimer = null; push(); }, 1500);
+  }
+  // 닉네임 등록: 게스트면 익명 계정을 만들어 중복 확인 후 올린다.
+  // 결과: { ok:true, local?:true } | { ok:false, code:"duplicate"|"error" }
+  function registerNickname(name) {
+    var checked = NicknameRules.check(name);
+    if (!checked.ok)
+      return Promise.resolve({ ok: false, code: "invalid", msg: checked.msg });
+    if (!configured()) return Promise.resolve({ ok: true, local: true });
+    return ensureGuestSession().then(function () {
+      if (!user) return { ok: false, code: "error" };
+      return client.from("ranking_entries").select("user_id")
+        .eq("nickname_norm", checked.norm).maybeSingle()
+        .then(function (res) {
+          if (res && res.error) return { ok: false, code: "error" };
+          if (res && res.data && res.data.user_id !== user.id)
+            return { ok: false, code: "duplicate" };
+          var data = collect();
+          data.nickname = checked.name;
+          return client.from("ranking_entries").upsert(rankingRow(data))
+            .then(function (r) {
+              if (r && r.error) return {
+                ok: false,
+                code: isDuplicateError(r.error) ? "duplicate" : "error"
+              };
+              return { ok: true };
+            });
+        });
+    }).then(function (r) { return r; },
+            function () { return { ok: false, code: "error" }; });
+  }
+  // 서버 랭킹 목록 (점수 있는 행만 상위 100명). 실패하면 null.
+  function fetchRanking() {
+    if (!configured()) return Promise.resolve(null);
+    return currentSessionUser().then(function () {
+      return client.from("ranking_entries")
+        .select("user_id,nickname,score,best")
+        .gt("score", 0)
+        .order("score", { ascending: false })
+        .limit(100)
+        .then(function (res) {
+          if (!res || res.error || !Array.isArray(res.data)) return null;
+          return res.data.map(function (row) {
+            var b = row.best || {};
+            return {
+              nickname: row.nickname,
+              score: Math.floor(Number(row.score) || 0),
+              level: Math.floor(Number(b.level) || 0),
+              kills: Math.floor(Number(b.kills) || 0),
+              timeSec: Math.floor(Number(b.timeSec) || 0),
+              bossKills: Math.floor(Number(b.bossKills) || 0),
+              dungeon: typeof b.dungeon === "string" ? b.dungeon : "",
+              job: typeof b.job === "string" ? b.job : "",
+              character: b.character || "",
+              legacy: b.legacy === true,
+              isMe: !!user && row.user_id === user.id
+            };
+          });
+        });
+    }).then(function (r) { return r; }, function () { return null; });
+  }
+  // 상위 100명 밖일 때 내 정확한 순위
+  function fetchMyRank(score) {
+    if (!configured()) return Promise.resolve(null);
+    return ensureClient().then(function (c) {
+      return c.from("ranking_entries")
+        .select("user_id", { count: "exact", head: true })
+        .gt("score", score)
+        .then(function (res) {
+          return res && !res.error && typeof res.count === "number"
+            ? res.count + 1 : null;
+        });
+    }).then(function (r) { return r; }, function () { return null; });
+  }
+  function pullAndMerge() {
+    if (!client || !user) return;
+    client.from("player_saves").select("*")
+      .eq("user_id", user.id).maybeSingle()
+      .then(function (res) {
+        if (res && !res.error) applyRemote(res.data);
+        push(); // 합친 결과를 서버에도 반영
+      }, function () { /* 오프라인이면 기기 기록으로 계속 */ });
+  }
+  function init() {
+    if (!configured()) return; // 키 없음 = 기기 기록만
+    ensureClient().then(function (c) {
+      c.auth.getSession().then(function (res) {
+        user = res && res.data && res.data.session
+          ? res.data.session.user : null;
+        if (user) pullAndMerge();
+      });
+      c.auth.onAuthStateChange(function (_event, session) {
+        var next = session ? session.user : null;
+        if (next && (!user || next.id !== user.id)) {
+          user = next;
+          pullAndMerge();
+        } else {
+          user = next;
+        }
+      });
+    }, function () { /* 라이브러리 실패 = 기기 기록으로 계속 */ });
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "hidden") push();
+    });
+  }
+  // "unconfigured" | "redirecting" | "error"
+  function signIn(provider) {
+    if (!configured()) return Promise.resolve("unconfigured");
+    return currentSessionUser().then(function () {
+      var redirectTo = window.location.origin + window.location.pathname;
+      function oauth() {
+        return client.auth.signInWithOAuth({
+          provider: provider, // "kakao" | "google"
+          options: { redirectTo: redirectTo }
+        }).then(function (res) {
+          return res && res.error ? "error" : "redirecting";
+        });
+      }
+      // 게스트로 등록한 닉네임·기록을 그대로 이어받기 위해 익명
+      // 계정에 카카오·구글을 연결한다. 연결이 안 되면(수동 연결 꺼짐,
+      // 이미 있는 계정 등) 일반 로그인으로 넘어가고 기록은 합쳐진다.
+      if (user && user.is_anonymous && client.auth.linkIdentity) {
+        return client.auth.linkIdentity({
+          provider: provider, options: { redirectTo: redirectTo }
+        }).then(function (res) {
+          return res && res.error ? oauth() : "redirecting";
+        }, oauth);
+      }
+      return oauth();
+    }).then(function (r) { return r; }, function () { return "error"; });
+  }
+  return { configured: configured, init: init, signIn: signIn,
+           schedule: schedule, push: push,
+           registerNickname: registerNickname,
+           fetchRanking: fetchRanking, fetchMyRank: fetchMyRank,
+           isLoggedIn: function () { return !!user && !user.is_anonymous; },
+           isGuest: function () { return !!user && !!user.is_anonymous; } };
+})();
+CloudSync.init();
+
 // ---------- flow ----------
+function refreshTotalCoins() {
+  var total = loadTotalCoins();
+  var el = document.getElementById("totalCoins");
+  if (el) el.textContent = String(total);
+  var shopEl = document.getElementById("shopCoins");
+  if (shopEl) shopEl.textContent = String(total);
+  return total;
+}
+function startGame() {
+  if (!isDungeonUnlocked(currentDungeon)) {
+    applyDungeon(highestUnlockedDungeon(), true);
+    openDungeonSelect();
+    return;
+  }
+  saveGrowthFromRun();
+  // 일시정지에서 다시 시작하면 버려지는 판의 기록·코인을 먼저 확정한다
+  if (state === "playing" || state === "paused" || state === "levelup") {
+    commitRunRecords();
+  }
+  bankRunCoins();
+  musicUnlocked = true;
+  ensureAudio(); // the start tap is the gesture that unlocks audio
+  // 보스는 판마다 젤리왕/젤리 여왕 번갈아 (첫 판은 젤리왕)
+  var runIndex = 0;
+  try {
+    runIndex = parseInt(window.localStorage.getItem(RUN_STORAGE_KEY), 10) || 0;
+    window.localStorage.setItem(RUN_STORAGE_KEY, String(runIndex + 1));
+  } catch (err) { /* storage unavailable: king every time */ }
+  nextBossKind = runIndex % 2 === 0 ? "king" : "queen";
+  recordsBefore = Records.load(); // 신기록 판정 기준
+  recordsCommitted = false;
+  lastRecordResult = null;
+  resetGame();
+  state = "playing";
+  playSfx("start");
+  startBgm();
+  startOverlay.classList.add("hidden");
+  jobOverlay.classList.add("hidden");
+  dexOverlay.classList.add("hidden");
+  if (typeof shopOverlay !== "undefined" && shopOverlay) shopOverlay.classList.add("hidden");
+  if (typeof myOverlay !== "undefined" && myOverlay) myOverlay.classList.add("hidden");
+  if (typeof rankOverlay !== "undefined" && rankOverlay) rankOverlay.classList.add("hidden");
+  dungeonOverlay.classList.add("hidden");
+  overOverlay.classList.add("hidden");
+  levelOverlay.classList.add("hidden");
+  pauseOverlay.classList.add("hidden");
+  pauseBtn.classList.remove("hidden");
+  // 대표 젤리를 첫 스폰에 섞어 고른 던전이 시작하자마자 보이게 한다
+  if (dungeonDef().signature) spawnMonster(dungeonDef().signature);
+  else spawnMonster();
+  spawnMonster();
+  addFloater(dungeonDef().name, W / 2, H * 0.24, 40, "#c4a6ff",
+             "WAVE 1 · " + jobDef().name + " — 3분 안에 보스 처치!");
+  // 지난 판에서 레벨업 선택을 못 고르고 나왔으면 여기서 이어서 고른다
+  if (pendingChoices > 0) openLevelChoice();
+}
+// 판 종료는 체력 소진("hp")이나 클리어 전 시간 초과("time")뿐이다.
+// 보스 처치는 클리어 후 무한 성장으로 이어지므로 여기서 끝나지 않는다.
+function endRun(reason) {
+  if (runEnded) return;
+  runEnded = true;
+  endReason = reason || "hp";
+  state = "ending";
+  endingT = 0.85;
+  pauseBtn.classList.add("hidden");
+  pauseOverlay.classList.add("hidden");
+  levelOverlay.classList.add("hidden");
+  stopBgm();
+  hero.action = null;
+  kickReaction = null;
+  if (hero.whirl) hero.face = hero.whirl.face;
+  hero.whirl = null;
+  hero.whirlLean = 0;
+  playSfx("gameOver", 0.3);
+  if (endReason === "time") {
+    showBanner("시간 초과!", "보스를 시간 안에 못 잡았어", false);
+  }
+  updateHud(true);
+}

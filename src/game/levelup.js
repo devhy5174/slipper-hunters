@@ -1,55 +1,8 @@
 // ============================================================
 // src/game/levelup.js
-// 레벨업 카드 데이터(UPGRADES)와 3택 추첨·적용·추천 뱃지 판정, 경험치 획득, 30초 이벤트.
-// 새 카드는 UPGRADES 배열에 항목을 추가하고 applyUpgrade에 효과를 연결한다.
-//
-// 로딩 순서 주의: index.html의 <script> 순서대로 실행되며 전역 변수를 공유한다.
-// 파일 순서를 바꾸거나 모듈로 바꾸면 깨질 수 있다.
-// 궁수 '화살 더 멀리'·마법사 별비 범위 카드의 상한(1.7배) 판정도 여기 있다.
+// 레벨업 카드(UPGRADES), 3택, 추천 뱃지, 상한 처리.
+// 로딩 순서: index.html의 <script> 순서대로 실행되며 전역 변수를 공유한다.
 // ============================================================
-
-var UPGRADES = [
-  { id: "jobUp", name: "직업 스킬 강화", icon: "✜", color: "#ffd23e", desc: "직업 스킬 피해 +25%", weight: 10 },
-  { id: "kickUp", name: "슬리퍼 강화", icon: "➤", color: "#b9e62e", desc: "발차기 슬리퍼 피해 +25%", weight: 10 },
-  { id: "starUp", name: "별 마법 강화", icon: "★", color: "#ffe98a", desc: "별 마법 피해 +25%", weight: 10 },
-  { id: "limeUp", name: "빛 마법 강화", icon: "◆", color: "#dcf78a", desc: "빛 마법 피해 +25%", weight: 10 },
-  { id: "spinUp", name: "회전 땅찍기 강화", icon: "◎", color: "#c4a6ff", desc: "회전 땅찍기 피해 +30%", weight: 8 },
-  { id: "ultUp", name: "필살기 강화", icon: "✦", color: "#ffd9ec", desc: "필살기 피해 +30%", weight: 7, needsTransform: true },
-  { id: "atkUp", name: "공격력 UP", icon: "▲", color: "#ffb3d9", desc: "모든 공격 피해 +12%", weight: 10 },
-  { id: "speedUp", name: "이동속도 UP", icon: "»", color: "#a5d8ff", desc: "이동속도 +10%", weight: 8 },
-  { id: "maxHpUp", name: "최대 체력 UP", icon: "♥", color: "#ff8fab", desc: "하트 +1개, 그만큼 회복", weight: 7 },
-  { id: "magnetUp", name: "자석 범위 UP", icon: "◉", color: "#5eead4", desc: "구슬·코인 자석 범위 +45", weight: 8 },
-  { id: "cdUp", name: "쿨타임 감소", icon: "◐", color: "#e6dcff", desc: "스킬 쿨타임 -8%", weight: 8 },
-  { id: "critUp", name: "치명타", icon: "✸", color: "#ffd23e", desc: "치명타 확률 +10% (피해 1.8배)", weight: 8 },
-  { id: "expUp", name: "경험치 UP", icon: "↗", color: "#b9e62e", desc: "경험치 획득 +15%", weight: 7 },
-  { id: "coinUp", name: "코인 UP", icon: "●", color: "#ffd23e", desc: "코인 획득 +25%", weight: 6 },
-  { id: "shieldUp", name: "보호막", icon: "⬢", color: "#a5d8ff", desc: "다음 피해 1회를 막아줘", weight: 6 },
-  { id: "toughUp", name: "튼튼함", icon: "⬣", color: "#cfc8e8", desc: "맞은 뒤 무적 시간 +0.4초", weight: 6 },
-  { id: "healNow", name: "하트 회복", icon: "✚", color: "#ff8fab", desc: "지금 하트 2개 회복", weight: 7, instant: true },
-  { id: "bombNow", name: "젤리 폭탄", icon: "✺", color: "#ffab5e", desc: "지금 화면 전체 젤리에게 피해", weight: 5, instant: true },
-  { id: "magnetNow", name: "자석 폭발", icon: "✧", color: "#5eead4", desc: "지금 모든 구슬·코인을 끌어와", weight: 5, instant: true },
-  // 전사 전용
-  { id: "kingBigger", job: "warrior", name: "왕슬리퍼 더 크게", icon: "♛", color: "#b9e62e", desc: "휘두르기 범위 +20%, 피해 +10%", weight: 14 },
-  { id: "kingFaster", job: "warrior", name: "연속 휘두르기", icon: "↻", color: "#dcf78a", desc: "기본 공격 쿨타임 -16%", weight: 13 },
-  { id: "kingShock", job: "warrior", name: "왕슬리퍼 충격파", icon: "✺", color: "#ffd23e", desc: "기본 공격 피해 +18%, 넉백 +60%", weight: 13 },
-  // 궁수 전용
-  { id: "arrowSplit", job: "archer", name: "화살 두 갈래", icon: "➶", color: "#2ee6a8", desc: "슬리퍼 화살 +1갈래", weight: 14 },
-  { id: "arrowPierce", job: "archer", name: "화살 더 멀리", icon: "➤", color: "#a7f3d0", desc: "화살 거리 +16%, 피해 +10% (최대 1.7배)", weight: 13 },
-  { id: "arrowWind", job: "archer", name: "바람 걸음", icon: "»", color: "#5eead4", desc: "기본 공격 쿨타임 -14%, 이동 +6%", weight: 13 },
-  // 마법사 전용
-  { id: "starWider", job: "mage", name: "별비 범위 확대", icon: "★", color: "#c9a7ff", desc: "별비 범위 +16% (최대 1.7배)", weight: 14 },
-  { id: "starTwin", job: "mage", name: "쌍별 낙하", icon: "✦", color: "#e6dcff", desc: "별비가 한 곳 더 떨어져 (피해 75%)", weight: 13 },
-  { id: "starFaster", job: "mage", name: "별빛 가속", icon: "◐", color: "#a78bfa", desc: "기본 공격 쿨타임 -18%", weight: 13 },
-  // 폭탄술사 전용
-  { id: "bombChain", job: "bomber", name: "폭탄 연쇄 폭발", icon: "✸", color: "#ffab5e", desc: "폭발이 옆 젤리에게 한 번 더 펑! (피해 70%)", weight: 14 },
-  { id: "bombBigger", job: "bomber", name: "폭탄 더 크게", icon: "●", color: "#ffc98a", desc: "폭발 범위 +22%, 피해 +10%", weight: 13 },
-  { id: "bombFaster", job: "bomber", name: "빠른 투척", icon: "↻", color: "#ff9ec7", desc: "기본 공격 쿨타임 -16%", weight: 13 }
-];
-function upgradeDef(id) {
-  for (var i = 0; i < UPGRADES.length; i++) if (UPGRADES[i].id === id) return UPGRADES[i];
-  return null;
-}
-// 직업 스킬 강화 카드는 고른 직업의 스킬 이름·아이콘·색으로 보여준다
 function upgradeDisplay(def) {
   if (!def) return def;
   var jd = jobDef();
@@ -65,6 +18,16 @@ function upgradeDisplay(def) {
         : "빛화살 난사 +1발, 피해 +25% (최대 " + ARCHER_BARRAGE_CAP + "발)";
     return { id: def.id, name: jd.starName + " 강화", icon: jd.starIcon,
              color: jd.cardColor, desc: starDesc, weight: def.weight };
+  }
+  if (def.id === "limeUp") {
+    // 방어 카드는 직업 전용처럼 보여준다: 전사 돌진 거리 / 궁수
+    // 회전 시간 / 마법사 순간이동 거리 / 폭탄술사 연막 시간.
+    // 상한 뒤에는 전환 효과(방어 쿨타임 감소 → 피해)를 적는다.
+    var dc = defenseCard();
+    return { id: def.id, name: dc.name, icon: jd.defenseIcon,
+             color: jd.cardColor,
+             desc: cappedUpgradeDesc("limeUp") || dc.desc,
+             weight: def.weight, job: currentJob };
   }
   if (def.id === "spinUp") {
     return { id: def.id, name: jd.spinName + " 강화", icon: jd.spinIcon,
@@ -86,6 +49,12 @@ function upgradeDisplay(def) {
     return { id: def.id, name: def.name, icon: def.icon, color: def.color,
              desc: "별비 범위 최대! 피해 +12%", weight: def.weight,
              job: def.job };
+  }
+  var cappedDesc = cappedUpgradeDesc(def.id);
+  if (cappedDesc) {
+    // 상한에 닿은 뒤에는 전환 효과를 설명에 그대로 적는다
+    return { id: def.id, name: def.name, icon: def.icon, color: def.color,
+             desc: cappedDesc, weight: def.weight, job: def.job };
   }
   if (def.id === "ultUp") {
     return { id: def.id,
@@ -139,23 +108,65 @@ function applyUpgrade(id) {
         (mods.job.barrageExtra || 0) + 1);
     }
   }
-  else if (id === "limeUp") mods.skillMul.lime *= 1.25;
+  else if (id === "limeUp") {
+    // 거리·시간이 상한(1.75배)에 닿으면 방어 쿨타임 -6%로,
+    // 그것도 최소(0.75배)면 피해 +8%로 전환된다.
+    if ((mods.skillMul.lime || 1) < DEFENSE_POWER_CAP) {
+      mods.skillMul.lime = Math.min(DEFENSE_POWER_CAP,
+        Math.round(((mods.skillMul.lime || 1) + DEFENSE_STEP) * 100) / 100);
+    } else if ((mods.defenseCdMul || 1) > DEFENSE_CD_MUL_FLOOR) {
+      mods.defenseCdMul = Math.max(DEFENSE_CD_MUL_FLOOR,
+        Math.round((mods.defenseCdMul || 1) * 0.94 * 1000) / 1000);
+    } else mods.dmgMul *= 1.08;
+  }
   else if (id === "spinUp") mods.skillMul.spin *= 1.3;
   else if (id === "ultUp") mods.skillMul.ult *= 1.3;
   else if (id === "atkUp") mods.dmgMul *= 1.12;
-  else if (id === "speedUp") mods.speedMul *= 1.1;
-  else if (id === "maxHpUp") {
-    mods.maxHpBonus += TOUCH_DAMAGE;
-    hero.hp = Math.min(heroMaxHp(), hero.hp + TOUCH_DAMAGE);
-    renderHeartSlots(Math.round(heroMaxHp() / TOUCH_DAMAGE));
+  // 횟수·개수·범위 카드는 상한에서 멈추고, 그 뒤에는 피해 등으로 전환
+  else if (id === "speedUp") {
+    if (mods.speedMul >= SPEED_MUL_CAP) mods.dmgMul *= 1.06;
+    else mods.speedMul = Math.min(SPEED_MUL_CAP, mods.speedMul * 1.1);
   }
-  else if (id === "magnetUp") mods.magnetBonus += 45;
-  else if (id === "cdUp") mods.cdMul = Math.max(0.45, mods.cdMul * 0.92);
-  else if (id === "critUp") mods.critChance = Math.min(0.6, mods.critChance + 0.1);
-  else if (id === "expUp") mods.expMul *= 1.15;
-  else if (id === "coinUp") mods.coinMul *= 1.25;
-  else if (id === "shieldUp") mods.shield += 1;
-  else if (id === "toughUp") mods.invulnBonus += 0.4;
+  else if (id === "maxHpUp") {
+    if (mods.maxHpBonus >= MAX_HP_BONUS_CAP * TOUCH_DAMAGE) {
+      hero.hp = Math.min(heroMaxHp(), hero.hp + TOUCH_DAMAGE * 2);
+      mods.dmgMul *= 1.06;
+    } else {
+      mods.maxHpBonus += TOUCH_DAMAGE;
+      hero.hp = Math.min(heroMaxHp(), hero.hp + TOUCH_DAMAGE);
+      renderHeartSlots(Math.round(heroMaxHp() / TOUCH_DAMAGE));
+    }
+  }
+  else if (id === "magnetUp") {
+    if (mods.magnetBonus >= MAGNET_BONUS_CAP) mods.dmgMul *= 1.06;
+    else mods.magnetBonus = Math.min(MAGNET_BONUS_CAP, mods.magnetBonus + 45);
+  }
+  else if (id === "cdUp") {
+    if (mods.cdMul <= CD_MUL_FLOOR) mods.dmgMul *= 1.08;
+    else mods.cdMul = Math.max(CD_MUL_FLOOR, mods.cdMul * 0.92);
+  }
+  else if (id === "critUp") {
+    if (mods.critChance >= CRIT_CHANCE_CAP) mods.critDmgMul *= 1.15;
+    else mods.critChance = Math.min(CRIT_CHANCE_CAP, mods.critChance + 0.1);
+  }
+  else if (id === "expUp") {
+    if (mods.expMul >= EXP_MUL_CAP) mods.dmgMul *= 1.08;
+    else mods.expMul = Math.min(EXP_MUL_CAP, mods.expMul * 1.15);
+  }
+  else if (id === "coinUp") {
+    if (mods.coinMul >= COIN_MUL_CAP) mods.dmgMul *= 1.08;
+    else mods.coinMul = Math.min(COIN_MUL_CAP, mods.coinMul * 1.25);
+  }
+  else if (id === "shieldUp") {
+    if (mods.shield >= SHIELD_CAP) {
+      hero.hp = Math.min(heroMaxHp(), hero.hp + TOUCH_DAMAGE);
+      mods.dmgMul *= 1.06;
+    } else mods.shield += 1;
+  }
+  else if (id === "toughUp") {
+    if (mods.invulnBonus >= INVULN_BONUS_CAP) mods.dmgMul *= 1.08;
+    else mods.invulnBonus = Math.min(INVULN_BONUS_CAP, mods.invulnBonus + 0.4);
+  }
   else if (id === "healNow") {
     hero.hp = Math.min(heroMaxHp(), hero.hp + TOUCH_DAMAGE * 2);
     addFloater("+2 ♥", hero.x, hero.y - 110 * SF, 30, "#ff8fab");
@@ -173,9 +184,19 @@ function applyUpgrade(id) {
     mods.job.sizeMul = Math.min(WARRIOR_SIZE_CAP, mods.job.sizeMul * 1.2);
     mods.job.dmgMul *= 1.1;
   }
-  else if (id === "kingFaster") mods.job.cdMul *= 0.84;
-  else if (id === "kingShock") { mods.job.dmgMul *= 1.18; mods.job.knockMul *= 1.6; }
-  else if (id === "arrowSplit") mods.job.extra += 1;
+  else if (id === "kingFaster") {
+    if (mods.job.cdMul <= JOB_CD_MUL_FLOOR) mods.job.dmgMul *= 1.12;
+    else mods.job.cdMul = Math.max(JOB_CD_MUL_FLOOR, mods.job.cdMul * 0.84);
+  }
+  else if (id === "kingShock") {
+    mods.job.dmgMul *= 1.18;
+    mods.job.knockMul = Math.min(WARRIOR_KNOCK_CAP, mods.job.knockMul * 1.6);
+  }
+  else if (id === "arrowSplit") {
+    // 화살 개수는 늘지 않는다. 소용돌이 단계가 오르고, 상한 뒤엔 피해 전환
+    if ((mods.job.swirl || 0) >= ARCHER_SWIRL_CAP) mods.job.dmgMul *= 1.18;
+    else mods.job.swirl = (mods.job.swirl || 0) + 1;
+  }
   else if (id === "arrowPierce") {
     // 거리는 상한(ARCHER_RANGE_CAP)에서 멈추고, 그 뒤엔 피해 +25%로 전환
     if (archerRangeMul() >= ARCHER_RANGE_CAP) mods.job.dmgMul *= 1.25;
@@ -185,18 +206,43 @@ function applyUpgrade(id) {
       mods.job.dmgMul *= 1.1;
     }
   }
-  else if (id === "arrowWind") { mods.job.cdMul *= 0.86; mods.speedMul *= 1.06; }
+  else if (id === "arrowWind") {
+    // 쿨타임·이동속도 각각 상한에 닿은 부분만 피해로 전환된다
+    if (mods.job.cdMul <= JOB_CD_MUL_FLOOR) mods.job.dmgMul *= 1.08;
+    else mods.job.cdMul = Math.max(JOB_CD_MUL_FLOOR, mods.job.cdMul * 0.86);
+    if (mods.speedMul >= SPEED_MUL_CAP) mods.dmgMul *= 1.04;
+    else mods.speedMul = Math.min(SPEED_MUL_CAP, mods.speedMul * 1.06);
+  }
   else if (id === "starWider") {
     // 범위는 상한(MAGE_SIZE_CAP)에서 멈추고, 그 뒤엔 피해만 쌓인다
     if (mods.job.sizeMul >= MAGE_SIZE_CAP) mods.job.dmgMul *= 1.12;
     else mods.job.sizeMul = Math.min(MAGE_SIZE_CAP, mods.job.sizeMul * 1.16);
   }
-  else if (id === "starTwin") mods.job.extra += 1;
-  else if (id === "starFaster") mods.job.cdMul *= 0.82;
-  else if (id === "bombChain") mods.job.extra += 1;
-  else if (id === "bombBigger") { mods.job.sizeMul *= 1.22; mods.job.dmgMul *= 1.1; }
-  else if (id === "bombFaster") mods.job.cdMul *= 0.84;
+  else if (id === "starTwin") {
+    if (mods.job.extra >= MAGE_TWIN_CAP) mods.job.dmgMul *= 1.15;
+    else mods.job.extra += 1;
+  }
+  else if (id === "starFaster") {
+    if (mods.job.cdMul <= JOB_CD_MUL_FLOOR) mods.job.dmgMul *= 1.12;
+    else mods.job.cdMul = Math.max(JOB_CD_MUL_FLOOR, mods.job.cdMul * 0.82);
+  }
+  else if (id === "bombChain") {
+    if (mods.job.extra >= BOMBER_CHAIN_CAP) mods.job.dmgMul *= 1.15;
+    else mods.job.extra += 1;
+  }
+  else if (id === "bombBigger") {
+    if (mods.job.sizeMul >= BOMBER_SIZE_CAP) mods.job.dmgMul *= 1.18;
+    else {
+      mods.job.sizeMul = Math.min(BOMBER_SIZE_CAP, mods.job.sizeMul * 1.22);
+      mods.job.dmgMul *= 1.1;
+    }
+  }
+  else if (id === "bombFaster") {
+    if (mods.job.cdMul <= JOB_CD_MUL_FLOOR) mods.job.dmgMul *= 1.12;
+    else mods.job.cdMul = Math.max(JOB_CD_MUL_FLOOR, mods.job.cdMul * 0.84);
+  }
   // bombNow는 게임 재개 직후 chooseUpgrade에서 터뜨린다
+  saveGrowthFromRun(); // 카드 능력치는 바로 저장돼 다음 판에도 이어진다
 }
 // 추천 뱃지: 3장 중 지금 상황에서 가장 좋은 1장만 고른다.
 // 규칙은 단순하게 — 체력이 낮으면(하트 2개 이하) 회복 계열 먼저,
@@ -210,21 +256,49 @@ function recommendScore(id) {
     if (id === "healNow") return 100;
     if (id === "maxHpUp") return 96;
     if (id === "shieldUp") return 92;
+    if (id === "limeUp") {
+      return (mods.skillMul.lime || 1) < DEFENSE_POWER_CAP ? 90 : 66;
+    }
   }
   if (def.job) {
     var s = 80 + (def.weight || 0);
-    // 갈래·추가 타격이 늘어나는 전용 카드는 체감이 커서 한 단계 위로
-    if (id === "arrowSplit" || id === "starTwin" || id === "bombChain") s += 4;
-    // 휘두르기 범위가 상한에 닿은 뒤에는 피해만 오르니 순위를 낮춘다
+    // 추가 타격이 늘어나는 전용 카드는 체감이 커서 한 단계 위로.
+    // 소용돌이 화살은 첫 장에서 공격 방식이 바뀌어 가장 높게 보고,
+    // 겹칠수록 범위만 조금씩 넓어져 순위를 단계적으로 낮춘다.
+    if (id === "starTwin" || id === "bombChain") s += 4;
+    if (id === "arrowSplit") {
+      var swirlLv = mods.job.swirl || 0;
+      s += swirlLv === 0 ? 4 : swirlLv < ARCHER_SWIRL_CAP ? 1 : -6;
+    }
+    // 상한에 닿아 전환 효과만 남은 전용 카드는 순위를 낮춘다.
+    // 넉백만 상한인 왕슬리퍼 충격파·한쪽만 상한인 바람 걸음은 조금만.
+    var cappedPenalty = 0;
+    if (id === "kingShock" && mods.job.knockMul >= WARRIOR_KNOCK_CAP) {
+      cappedPenalty = 3;
+    } else if (id === "arrowWind" && cappedUpgradeDesc(id)) {
+      cappedPenalty = (mods.job.cdMul <= JOB_CD_MUL_FLOOR &&
+                       mods.speedMul >= SPEED_MUL_CAP) ? 6 : 3;
+    } else if (id !== "arrowSplit" && cappedUpgradeDesc(id)) {
+      cappedPenalty = (id === "starTwin" || id === "bombChain") ? 10 : 6;
+    }
+    s -= cappedPenalty;
+    // 범위·거리가 상한에 닿은 뒤에는 피해만 오르니 순위를 낮춘다
     if (id === "kingBigger" && mods.job.sizeMul >= WARRIOR_SIZE_CAP) s -= 6;
     if (id === "starWider" && mods.job.sizeMul >= MAGE_SIZE_CAP) s -= 6;
-    // 화살 거리가 상한에 닿은 뒤에는 피해만 오르니 순위를 낮춘다
     if (id === "arrowPierce" && archerRangeMul() >= ARCHER_RANGE_CAP) s -= 6;
     return s;
+  }
+  // 방어 카드(거리·시간)는 직업 전용 카드 아래, 공격 강화 위로
+  // 추천한다. 상한 뒤 쿨타임 전환은 중간, 피해 전환만 남으면 낮춘다.
+  if (id === "limeUp") {
+    if ((mods.skillMul.lime || 1) < DEFENSE_POWER_CAP) return 84;
+    return (mods.defenseCdMul || 1) > DEFENSE_CD_MUL_FLOOR ? 66 : 58;
   }
   // 궁수 난사 발수가 늘어나는 동안은 전용 카드 바로 아래로 추천한다
   if (id === "starUp" && currentJob === "archer" &&
       barrageCount() < ARCHER_BARRAGE_CAP) return 90;
+  // 상한에 닿아 전환 효과만 남은 공통 카드는 순위를 낮춘다
+  if (cappedUpgradeDesc(id)) return 58;
   switch (id) {
     case "jobUp": return 78;
     case "atkUp": return 76;
@@ -233,7 +307,7 @@ function recommendScore(id) {
     case "healNow": return hearts <= 3 ? 72 : 40;
     case "critUp": return 70;
     case "cdUp": return 68;
-    case "kickUp": case "starUp": case "limeUp": return 66;
+    case "kickUp": case "starUp": return 66;
     case "spinUp": return 64;
     case "maxHpUp": return 60;
     case "magnetNow": return pickups.length >= 12 ? 58 : 44;
@@ -296,6 +370,7 @@ function chooseUpgrade(index) {
   playSfx("upgradePick");
   pendingChoices = Math.max(0, pendingChoices - 1);
   currentChoices = [];
+  saveGrowthFromRun();
   if (pendingChoices > 0) {
     openLevelChoice(); // 쌓인 선택이 있으면 다음 카드로
     return;
@@ -321,6 +396,7 @@ function gainExp(amount) {
     pendingChoices += 1;
     leveled = true;
   }
+  saveGrowthFromRun(); // 레벨·경험치·쌓인 선택 횟수까지 바로 저장
   if (leveled && state === "playing" && !runEnded) openLevelChoice();
   updateHud(true);
 }
@@ -378,3 +454,57 @@ function fireEvent(ev) {
 }
 
 // ---------- combat ----------
+function damageMonster(m, kind, fromX, fromY, dmgScale) {
+  if (m.dead || m.dying > 0) return;
+  var skill = kind === "bomb"
+    ? { dmgMin: BALANCE.bombDamage, dmgMax: BALANCE.bombDamage, knock: 520 }
+    : kind === "basic" ? jobBalance().basic
+    : kind === "job" ? jobBalance().skill
+    : SKILLS[kind];
+  var crit = kind !== "bomb" && Math.random() < mods.critChance;
+  var dmg = Math.round(rand(skill.dmgMin, skill.dmgMax) *
+                       (1 + (level - 1) * BALANCE.levelDamageStep) *
+                       (transformed ? TRANSFORM_DMG_MUL : 1) *
+                       mods.dmgMul * permDmgMul() * (mods.skillMul[kind] || 1) *
+                       (kind === "basic" ? mods.job.dmgMul : 1) *
+                       (dmgScale || 1) *
+                       (crit ? 1.8 * (mods.critDmgMul || 1) : 1));
+  m.hp -= dmg;
+  m.hitT = 0.42;
+  var def = monDef(m);
+  if (m.isBoss) m.stun = Math.max(m.stun, 0.1);
+  else m.stun = Math.max(m.stun, (kind === "spin" ? 0.65 : kind === "kick" ? 0.5 : 0.34) * def.stunMul);
+  // hitting a spitter mid-puff interrupts the spit (before the blob leaves)
+  if (m.type === "spit" && m.spitT > 0 && !m.spitFired) {
+    m.spitT = 0;
+    m.spitCd = Math.max(m.spitCd, 1.3);
+  }
+  // same for the queen mid-puff: the spread is cancelled, briefly delayed
+  if (m.bossKind === "queen" && m.mode === "throw" && !m.throwFired) {
+    m.mode = "chase";
+    m.modeT = 0;
+    m.throwCd = Math.max(m.throwCd, 1.6);
+  }
+  var dx = m.x - fromX, dy = monCenterY(m) - fromY;
+  var len = Math.sqrt(dx * dx + dy * dy) || 1;
+  var knockScale = def.knockMul; // boss and tank barely budge, fast jelly flies
+  var knockPow = skill.knock * (kind === "basic" ? mods.job.knockMul : 1);
+  m.kx += (dx / len) * knockPow * knockScale;
+  m.ky += (dy / len) * knockPow * 0.7 * knockScale;
+  if (m.isBoss) updateBossBar();
+  m.face = hero.x >= m.x ? 1 : -1;
+  hitFx(kind, m.x, monCenterY(m));
+  // 기본 공격 소리는 직업별 발동/폭발 소리가 대신한다 (겹쳐 시끄럽지 않게)
+  if (m.hp > 0 && kind !== "bomb" && kind !== "basic") playSfx(kind === "spin" ? "spinHit" : kind + "Hit");
+  addFloater(crit ? dmg + "!" : String(dmg), m.x + rand(-8, 8), monCenterY(m) - 34 * SF,
+             crit ? 40 : 30, crit ? "#ffd23e" : skillColor(kind));
+  if (!reduced) shake = Math.max(shake, kind === "ult" ? (currentJob === "mage" ? 7 : 9)
+    : kind === "spin" ? (currentJob === "mage" ? 8 : 10)
+    : kind === "kick" ? 5 : kind === "job" ? 4.5 : kind === "basic" ? 2.5 : 3);
+  if (!reduced && currentJob !== "mage" && (kind === "spin" || kind === "ult") &&
+      (m.isBoss || m.type === "tank" || m.type === "ugg") && hitStop <= 0) {
+    hitStop = Math.max(hitStop, 0.04); // 큰 적을 때릴 때 묵직하게 멈칫
+  }
+  if (m.hp <= 0) killMonster(m);
+}
+

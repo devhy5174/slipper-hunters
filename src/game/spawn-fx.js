@@ -1,15 +1,26 @@
 // ============================================================
 // src/game/spawn-fx.js
-// 판 초기화(resetGame), 몬스터·보스 스폰, 이벤트, 타격 이펙트(파티클·숫자 팝업),
-// 픽업(경험치·코인·하트) 처리.
-//
-// 로딩 순서 주의: index.html의 <script> 순서대로 실행되며 전역 변수를 공유한다.
-// 파일 순서를 바꾸거나 모듈로 바꾸면 깨질 수 있다.
+// 스폰·이벤트·타격 이펙트·픽업·배너.
+// 로딩 순서: index.html의 <script> 순서대로 실행되며 전역 변수를 공유한다.
 // ============================================================
+function rand(min, max) { return min + Math.random() * (max - min); }
+function dist(ax, ay, bx, by) { var dx = bx - ax, dy = by - ay; return Math.sqrt(dx * dx + dy * dy); }
+function heroCenterY() { return hero.y - 40 * SF; }
+function monCenterY(m) {
+  return m.y - monDef(m).centerOff * SF * bossCapScale(m) -
+    (m.isBoss ? (m.airH || 0) : 0);
+}
+function targetBonus(m) {
+  if (m.isBoss) return 47 * SF * bossCapScale(m);
+  if (m.type === "tank" || m.type === "ugg") return 14 * SF;
+  if (m.type === "fast") return -4 * SF;
+  return 0;
+}
 
 function resetGame() {
-  resetMods();
-  upgrades = {};
+  // 레벨·경험치·카드 능력치는 저장된 성장을 그대로 불러온다.
+  // 판마다 초기화되는 건 위치·체력·쿨타임·몬스터 같은 이번 판 상태뿐이다.
+  applyGrowthToRun();
   hero = {
     x: W / 2, y: H * 0.55, face: 1, hp: heroMaxHp(),
     moving: false, walkT: 0, idleT: 0, footT: 0, footSide: 1,
@@ -19,22 +30,23 @@ function resetGame() {
     magePoseT: 0, mageFace: 1, mageAng: 0, // 마법사 시전 포즈 남은 시간/방향/목표 각도
     bomberPoseT: 0, bomberFace: 1, bomberAng: 0, // 폭탄술사 투척 포즈 남은 시간/방향/목표 각도
     bomberEmptyT: 0, bomberEmptyTotal: 0, bomberPopT: 0, // 던진 뒤 빈손 시간/전체/다시 나타나는 팝
-    whirl: null, whirlLean: 0 // 전사 회전 베기 상태/이동 방향으로 기우는 양
+    whirl: null, whirlLean: 0, // 전사 회전 베기 상태/이동 방향으로 기우는 양
+    defense: null // 4번 방어 스킬 상태 { job, t, dur, dx, dy, radius, design }
   };
   monsters = [];
   projectiles = [];
   slippers = [];
   basicProjectiles = [];
   pendingBlasts = [];
-  basicCd = 0.45; // 시작 직후 첫 기본 공격까지 짧은 유예
+  basicCd = 0.45; // AUTO를 켠 뒤 첫 기본 공격까지 짧은 유예
   enemyProjectiles = [];
   particles = [];
   floaters = [];
   pickups = [];
-  elapsed = 0; kills = 0; level = 1; exp = 0; wave = 1;
+  elapsed = 0; kills = 0; wave = 1; // level·exp는 성장 저장값 유지
   spawnTimer = 1.4; shake = 0; flashRed = 0;
   bossRef = null; spawnPause = 0; bossSpawned = false;
-  eventIndex = 0; pendingChoices = 0; currentChoices = [];
+  eventIndex = 0; currentChoices = []; // pendingChoices도 성장 저장값 유지
   runCoins = 0; runCoinsBanked = 0; combo = 0; comboTimer = 0; maxCombo = 0;
   hitStop = 0; endingT = 0; runEnded = false; endClear = false;
   endless = false; clearCounted = false; bossCount = 0; runBossKills = 0;
@@ -46,13 +58,18 @@ function resetGame() {
   bossBar.classList.remove("show");
   bossBanner.classList.remove("show");
   bossBanner.classList.remove("transform");
-  transformed = false; transformT = 99; ultWingT = 99; wingDur = ULT_WING_DUR; auraSparkT = 0;
+  transformed = level >= TRANSFORM_LEVEL;
+  transformT = 99; ultWingT = 99; wingDur = ULT_WING_DUR; auraSparkT = 0;
   screenFlash = 0; ultTint = 0; ultHits = []; scheduledFx = [];
-  levelBadge.classList.remove("transformed");
+  levelBadge.classList.toggle("transformed", transformed);
   if (bannerTimeout) { clearTimeout(bannerTimeout); bannerTimeout = null; }
-  cooldowns = { job: 0, kick: 0, star: 0, lime: 0, spin: 0, ult: 0 };
+  cooldowns = { kick: 0, job: 0, star: 0, lime: 0, spin: 0, ult: 0 };
+  idleControlT = 0; kickReaction = null; // 피격 반응은 새 판에서 다시 쌓인다
   joy.x = 0; joy.y = 0; joy.active = false;
-  // auto hunt stays toggled across restarts; only its steering resets
+  // 새 판은 항상 수동으로 시작한다. 이전 판에서 AUTO를 켜 뒀어도
+  // 던전에 들어가면 꺼진 상태라, 조종하기 전에는 가만히 서 있고
+  // 기본 공격도 나가지 않는다. AUTO 버튼을 눌러야 자동사냥이 된다.
+  setAutoHunt(false, false);
   autoVec.x = 0; autoVec.y = 0;
   autoDesired.x = 0; autoDesired.y = 0;
   autoThinkT = 0; autoSkillT = 0.2;
@@ -107,17 +124,19 @@ function spawnMonster(forceType) {
 }
 function createMonster(type, x, y) {
   var def = MONSTER_TYPES[type];
-  var hp = Math.round(monsterHpAt(elapsed, level) * def.hpMul);
+  var hp = Math.round(monsterHpAt(elapsed, level) * def.hpMul *
+                      (dungeonDef().hpMul || 1));
   var m = {
     type: type,
     x: x, y: y, hp: hp, maxHp: hp,
-    speed: Math.min(152, monsterSpeedAt(elapsed, level) * def.speedMul * rand(0.88, 1.12)),
+    speed: Math.min(168, monsterSpeedAt(elapsed, level) * def.speedMul *
+                    (dungeonDef().speedMul || 1) * rand(0.88, 1.12)),
     face: hero.x >= x ? 1 : -1,
     hopT: rand(0, 6.28), spawnT: 0, hitT: 0, stun: 0, pauseT: 0,
     kx: 0, ky: 0, dying: 0, dead: false, burstDone: false,
-    spitCd: rand(1.3, 2.2), spitT: 0, spitFired: false,
+    spitCd: dungeonAttackCd(rand(1.3, 2.2)), spitT: 0, spitFired: false, defenseHitT: 0,
     orbitDir: Math.random() < 0.5 ? -1 : 1,
-    lifeT: 0, fuseT: 0, dashCd: rand(2.2, 4.2), dashT: 0, wobbleSeed: rand(0, 6.28),
+    lifeT: 0, fuseT: 0, dashCd: dungeonAttackCd(rand(2.2, 4.2)), dashT: 0, wobbleSeed: rand(0, 6.28),
     heelPhase: 0, heelT: 0, dashDx: 0, dashDy: 0, spinRot: 0, dyingTotal: 0
   };
   monsters.push(m);
@@ -168,13 +187,13 @@ function spawnBoss() {
     x: spots[0].x, y: spots[0].y, hp: hp, maxHp: hp,
     speed: bossSpeedAt(elapsed, level),
     face: hero.x >= spots[0].x ? 1 : -1,
-    hopT: 0, spawnT: 0, hitT: 0, stun: 0, pauseT: 0,
+    hopT: 0, spawnT: 0, hitT: 0, stun: 0, pauseT: 0, defenseHitT: 0,
     kx: 0, ky: 0, dying: 0, dead: false, burstDone: false,
-    mode: "entrance", modeT: 0, jumpCd: 3.2, airH: 0, touchCd: 0,
+    mode: "entrance", modeT: 0, jumpCd: dungeonAttackCd(3.2), airH: 0, touchCd: 0,
     landX: 0, landY: 0, fromX: 0, fromY: 0,
-    throwCd: 2.4, throwFired: false,
-    summonCd: 7, summonFired: false,
-    patternCd: 3.4, patternFired: false, fireAng: 0,
+    throwCd: dungeonAttackCd(2.4), throwFired: false,
+    summonCd: dungeonAttackCd(7), summonFired: false,
+    patternCd: dungeonAttackCd(3.4), patternFired: false, fireAng: 0,
     patternKind: "slam", spinRot: 0, dyingTotal: 0, dashDx: 0, dashDy: 0,
     orbitDir: Math.random() < 0.5 ? -1 : 1
   };
@@ -382,6 +401,7 @@ function checkTransform(sfxDelay) {
   // 변신 이펙트·날개는 필살기를 쓸 때만 나오고, 문구 배너는 없다.
   if (transformed || level < TRANSFORM_LEVEL) return false;
   transformed = true;
+  levelBadge.classList.add("transformed");
   updateSkillButtons(true);
   updateHud(true);
   return true;
@@ -607,7 +627,14 @@ function hitFx(kind, x, y) {
                       : ["#ffffff", "#ffd23e", "#ff7a1a"];
     jobBurstFx(x, y, starHitColors, 6, 200 * SF, 11 * SF, 0);
   }
-  else if (kind === "lime") limeBurstFx(x, y);
+  else if (kind === "lime") {
+    // 방어 접촉: 마법사는 캐릭터 빛 파편, 나머지는 직업 색 임팩트
+    if (currentJob === "mage") limeBurstFx(x, y);
+    else {
+      impactFx(x, y, 1.15);
+      ringFx(x, y, jobDef().ring);
+    }
+  }
   else if (kind === "spin" && currentJob === "mage") impactFx(x, y, 1.25);
   else if (kind === "ult" && currentJob === "mage") ultHitFx(x, y);
   else if (kind === "spin" || kind === "ult") {
@@ -766,7 +793,7 @@ function arrowRainFx(points, light) {
     }
   });
 }
-// 큰 폭탄슬리퍼가 착탄 지점으로 떨어진다 (폭발은 scheduledFx가 터뜨림)
+// 큰 폭탄가 착탄 지점으로 떨어진다 (폭발은 scheduledFx가 터뜨림)
 function bombDropFx(x, y, delay, fallDur, size) {
   addParticle({ type: "bombdrop", x: x, y: y, vx: 0, vy: 0,
     size: size, rot: rand(-0.4, 0.4), vr: (reduced ? 3 : 8) * hero.face,
@@ -874,5 +901,124 @@ function jellyBomb() {
 }
 
 // ---------- 레벨업 3택 ----------
-// 선택지 풀: 공통 19종 + 직업 전용 12종(직업마다 3장, 고른 직업 것만 섞인다).
+// 선택지 풀: 공통 18종 + 방어 카드 1종(직업별 거리·시간) +
+// 직업 전용 12종(직업마다 3장, 고른 직업 것만 섞인다).
 // 같은 카드를 반복해 쌓을 수 있고, 카드에 보유 개수를 표시한다.
+var UPGRADES = [
+  { id: "jobUp", name: "직업 스킬 강화", icon: "✜", color: "#ffd23e", desc: "직업 스킬 피해 +25%", weight: 10 },
+  { id: "kickUp", name: "슬리퍼 강화", icon: "➤", color: "#b9e62e", desc: "발차기 슬리퍼 피해 +25%", weight: 10 },
+  { id: "starUp", name: "별 마법 강화", icon: "★", color: "#ffe98a", desc: "별 마법 피해 +25%", weight: 10 },
+  // 방어 카드: 이름·설명·효과는 직업마다 다르다(DEFENSE_CARD).
+  // 아래 name/desc는 표시 교체 전 기본값이다.
+  { id: "limeUp", name: "방어 스킬 강화", icon: "⬢", color: "#dcf78a", desc: "방어 거리·시간 +15% (최대 1.75배)", weight: 13 },
+  { id: "spinUp", name: "회전 땅찍기 강화", icon: "◎", color: "#c4a6ff", desc: "회전 땅찍기 피해 +30%", weight: 8 },
+  { id: "ultUp", name: "필살기 강화", icon: "✦", color: "#ffd9ec", desc: "필살기 피해 +30%", weight: 7, needsTransform: true },
+  { id: "atkUp", name: "공격력 UP", icon: "▲", color: "#ffb3d9", desc: "모든 공격 피해 +12%", weight: 10 },
+  { id: "speedUp", name: "이동속도 UP", icon: "»", color: "#a5d8ff", desc: "이동속도 +10% (최대 1.6배)", weight: 8 },
+  { id: "maxHpUp", name: "최대 체력 UP", icon: "♥", color: "#ff8fab", desc: "하트 +1개, 그만큼 회복 (최대 +8개)", weight: 7 },
+  { id: "magnetUp", name: "자석 범위 UP", icon: "◉", color: "#5eead4", desc: "구슬·코인 자석 범위 +45 (최대 +225)", weight: 8 },
+  { id: "cdUp", name: "쿨타임 감소", icon: "◐", color: "#e6dcff", desc: "스킬 쿨타임 -8% (하한 0.45배)", weight: 8 },
+  { id: "critUp", name: "치명타", icon: "✸", color: "#ffd23e", desc: "치명타 확률 +10% (최대 60%, 피해 1.8배)", weight: 8 },
+  { id: "expUp", name: "경험치 UP", icon: "↗", color: "#b9e62e", desc: "경험치 획득 +15% (최대 2배)", weight: 7 },
+  { id: "coinUp", name: "코인 UP", icon: "●", color: "#ffd23e", desc: "코인 획득 +25% (최대 3배)", weight: 6 },
+  { id: "shieldUp", name: "보호막", icon: "⬢", color: "#a5d8ff", desc: "피해 1회를 막아줘 (최대 3겹)", weight: 6 },
+  { id: "toughUp", name: "튼튼함", icon: "⬣", color: "#cfc8e8", desc: "맞은 뒤 무적 시간 +0.4초 (최대 +1.6초)", weight: 6 },
+  { id: "healNow", name: "하트 회복", icon: "✚", color: "#ff8fab", desc: "지금 하트 2개 회복", weight: 7, instant: true },
+  { id: "bombNow", name: "젤리 폭탄", icon: "✺", color: "#ffab5e", desc: "지금 화면 전체 젤리에게 피해", weight: 5, instant: true },
+  { id: "magnetNow", name: "자석 폭발", icon: "✧", color: "#5eead4", desc: "지금 모든 구슬·코인을 끌어와", weight: 5, instant: true },
+  // 전사 전용
+  { id: "kingBigger", job: "warrior", name: "왕슬리퍼 더 크게", icon: "♛", color: "#b9e62e", desc: "휘두르기 범위 +20%, 피해 +10% (범위 최대 1.7배)", weight: 14 },
+  { id: "kingFaster", job: "warrior", name: "연속 휘두르기", icon: "↻", color: "#dcf78a", desc: "기본 공격 쿨타임 -16% (하한 0.45배)", weight: 13 },
+  { id: "kingShock", job: "warrior", name: "왕슬리퍼 충격파", icon: "✺", color: "#ffd23e", desc: "기본 공격 피해 +18%, 넉백 +60% (넉백 최대 2.6배)", weight: 13 },
+  // 궁수 전용
+  { id: "arrowSplit", job: "archer", name: "소용돌이 화살", icon: "➶", color: "#2ee6a8", desc: "기본 화살이 주변을 소용돌이치며 날아가 (최대 4단계)", weight: 14 },
+  { id: "arrowPierce", job: "archer", name: "화살 더 멀리", icon: "➤", color: "#a7f3d0", desc: "화살 거리 +16%, 피해 +10% (최대 1.7배)", weight: 13 },
+  { id: "arrowWind", job: "archer", name: "바람 걸음", icon: "»", color: "#5eead4", desc: "기본 공격 쿨타임 -14%, 이동 +6%", weight: 13 },
+  // 마법사 전용
+  { id: "starWider", job: "mage", name: "별비 범위 확대", icon: "★", color: "#c9a7ff", desc: "별비 범위 +16% (최대 1.7배)", weight: 14 },
+  { id: "starTwin", job: "mage", name: "쌍별 낙하", icon: "✦", color: "#e6dcff", desc: "별비가 한 곳 더 떨어져 (피해 75%, 최대 +2곳)", weight: 13 },
+  { id: "starFaster", job: "mage", name: "별빛 가속", icon: "◐", color: "#a78bfa", desc: "기본 공격 쿨타임 -18% (하한 0.45배)", weight: 13 },
+  // 폭탄술사 전용
+  { id: "bombChain", job: "bomber", name: "폭탄 연쇄 폭발", icon: "✸", color: "#ffab5e", desc: "연쇄 폭발 +1회 (피해 70%, 최대 3회)", weight: 14 },
+  { id: "bombBigger", job: "bomber", name: "폭탄 더 크게", icon: "●", color: "#ffc98a", desc: "폭발 범위 +22%, 피해 +10% (범위 최대 1.9배)", weight: 13 },
+  { id: "bombFaster", job: "bomber", name: "빠른 투척", icon: "↻", color: "#ff9ec7", desc: "기본 공격 쿨타임 -16% (하한 0.45배)", weight: 13 }
+];
+function upgradeDef(id) {
+  for (var i = 0; i < UPGRADES.length; i++) if (UPGRADES[i].id === id) return UPGRADES[i];
+  return null;
+}
+// 방어 카드 직업별 표시: 전사 돌진 거리 / 궁수 회전 시간 /
+// 마법사 순간이동 거리 / 폭탄술사 연막 시간이 한 장 +15%씩
+// 최대 1.75배까지 늘어난다. 수치 문자열은 DEFENSE_STEP·
+// DEFENSE_POWER_CAP과 같이 맞춘다.
+var DEFENSE_CARD = {
+  warrior: { name: "방패돌진 거리 UP", desc: "돌진 거리 +15% (최대 1.75배)",
+             capped: "돌진 거리 최대!" },
+  archer:  { name: "회전방패 시간 UP", desc: "회전 시간 +15% (최대 1.75배)",
+             capped: "회전 시간 최대!" },
+  mage:    { name: "순간이동 거리 UP", desc: "순간이동 거리 +15% (최대 1.75배)",
+             capped: "순간이동 거리 최대!" },
+  bomber:  { name: "연막 시간 UP", desc: "연막 시간 +15% (최대 1.75배)",
+             capped: "연막 시간 최대!" }
+};
+function defenseCard() { return DEFENSE_CARD[currentJob] || DEFENSE_CARD.warrior; }
+// 상한에 닿은 카드의 전환 효과 설명 (아직 상한 전이면 null).
+// applyUpgrade의 전환 수치와 반드시 같이 맞춘다.
+function cappedUpgradeDesc(id) {
+  switch (id) {
+    case "speedUp":
+      return mods.speedMul >= SPEED_MUL_CAP ? "이동속도 최대! 피해 +6%" : null;
+    case "maxHpUp":
+      return mods.maxHpBonus >= MAX_HP_BONUS_CAP * TOUCH_DAMAGE
+        ? "하트 최대! 하트 2개 회복, 피해 +6%" : null;
+    case "magnetUp":
+      return mods.magnetBonus >= MAGNET_BONUS_CAP ? "자석 범위 최대! 피해 +6%" : null;
+    case "cdUp":
+      return mods.cdMul <= CD_MUL_FLOOR ? "쿨타임 최소! 피해 +8%" : null;
+    case "critUp":
+      return mods.critChance >= CRIT_CHANCE_CAP
+        ? "치명타 확률 최대 60%! 치명타 피해 +15%" : null;
+    case "expUp":
+      return mods.expMul >= EXP_MUL_CAP ? "경험치 획득 최대! 피해 +8%" : null;
+    case "coinUp":
+      return mods.coinMul >= COIN_MUL_CAP ? "코인 획득 최대! 피해 +8%" : null;
+    case "limeUp":
+      if ((mods.skillMul.lime || 1) < DEFENSE_POWER_CAP) return null;
+      return (mods.defenseCdMul || 1) > DEFENSE_CD_MUL_FLOOR
+        ? defenseCard().capped + " 방어 쿨타임 -6% (최소 0.75배)"
+        : "방어 쿨타임 최소! 피해 +8%";
+    case "shieldUp":
+      return mods.shield >= SHIELD_CAP
+        ? "보호막 최대 3겹! 하트 1개 회복, 피해 +6%" : null;
+    case "toughUp":
+      return mods.invulnBonus >= INVULN_BONUS_CAP ? "무적 시간 최대! 피해 +8%" : null;
+    case "kingFaster": case "starFaster": case "bombFaster":
+      return mods.job.cdMul <= JOB_CD_MUL_FLOOR
+        ? "기본 공격 쿨타임 최소! 기본 공격 피해 +12%" : null;
+    case "kingShock":
+      return mods.job.knockMul >= WARRIOR_KNOCK_CAP
+        ? "기본 공격 피해 +18% (넉백 최대)" : null;
+    case "arrowSplit":
+      return (mods.job.swirl || 0) >= ARCHER_SWIRL_CAP
+        ? "소용돌이 최대! 기본 공격 피해 +18%" : null;
+    case "arrowWind": {
+      var cdCapped = mods.job.cdMul <= JOB_CD_MUL_FLOOR;
+      var spCapped = mods.speedMul >= SPEED_MUL_CAP;
+      if (cdCapped && spCapped) return "쿨타임·이동속도 최대! 피해 +12%";
+      if (cdCapped) return "기본 공격 피해 +8%, 이동 +6%";
+      if (spCapped) return "기본 공격 쿨타임 -14%, 피해 +4%";
+      return null;
+    }
+    case "starTwin":
+      return mods.job.extra >= MAGE_TWIN_CAP
+        ? "별비 지점 최대! 기본 공격 피해 +15%" : null;
+    case "bombChain":
+      return mods.job.extra >= BOMBER_CHAIN_CAP
+        ? "연쇄 폭발 최대! 기본 공격 피해 +15%" : null;
+    case "bombBigger":
+      return mods.job.sizeMul >= BOMBER_SIZE_CAP
+        ? "폭발 범위 최대! 기본 공격 피해 +18%" : null;
+    default: return null;
+  }
+}
+// 직업 스킬 강화 카드는 고른 직업의 스킬 이름·아이콘·색으로 보여준다

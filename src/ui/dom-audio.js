@@ -1,12 +1,71 @@
 // ============================================================
-// src/audio/sound.js
-// 효과음(SFX 합성)과 배경음악. 던전·보스·인트로 곡은 src/audio/*.mp3 파일 재생,
-// 코드 합성 BGM은 예비로 남아 있다. 배경음악/효과음 음소거는 따로 저장된다.
-//
-// 로딩 순서 주의: index.html의 <script> 순서대로 실행되며 전역 변수를 공유한다.
-// 파일 순서를 바꾸거나 모듈로 바꾸면 깨질 수 있다.
+// src/ui/dom-audio.js
+// DOM 요소 참조, 효과음 합성, 배경음악 재생/전환.
+// 로딩 순서: index.html의 <script> 순서대로 실행되며 전역 변수를 공유한다.
 // ============================================================
+// ---------- DOM ----------
+var arena = document.getElementById("arena");
+var canvas = document.getElementById("gameCanvas");
+var ctx = canvas.getContext("2d");
+var heartsEl = document.getElementById("hearts");
+var levelBadge = document.getElementById("levelBadge");
+var expFill = document.getElementById("expFill");
+var timerEl = document.getElementById("timer");
+var waveLabel = document.getElementById("waveLabel");
+var killCountEl = document.getElementById("killCount");
+var coinCountEl = document.getElementById("coinCount");
+var stageFillEl = document.getElementById("stageFill");
+var stageProgressEl = document.getElementById("stageProgress");
+var comboLabelEl = document.getElementById("comboLabel");
+var levelOverlay = document.getElementById("levelOverlay");
+var upgradeCardsEl = document.getElementById("upgradeCards");
+var levelUpLevelEl = document.getElementById("levelUpLevel");
+var levelHintEl = document.getElementById("levelHint");
+var vignette = document.getElementById("damageVignette");
+var titleOverlay = document.getElementById("titleOverlay");
+var startOverlay = document.getElementById("startOverlay");
+var jobOverlay = document.getElementById("jobOverlay");
+var dexOverlay = document.getElementById("dexOverlay");
+var pauseOverlay = document.getElementById("pauseOverlay");
+var pauseBtn = document.getElementById("pauseBtn");
+var dungeonOverlay = document.getElementById("dungeonOverlay");
+var overOverlay = document.getElementById("overOverlay");
+var bossBar = document.getElementById("bossBar");
+var bossFill = document.getElementById("bossFill");
+var bossNameEl = document.getElementById("bossName");
+var bossBanner = document.getElementById("bossBanner");
+var bannerTitle = document.getElementById("bannerTitle");
+var bannerSub = document.getElementById("bannerSub");
+var joystickEl = document.getElementById("joystick");
+var joyKnob = document.getElementById("joyKnob");
+var autoBtn = document.getElementById("autoBtn");
+var skillBtns = {};
+Array.prototype.forEach.call(document.querySelectorAll("[data-skill]"), function (b) {
+  skillBtns[b.getAttribute("data-skill")] = b;
+});
 
+var heartSpans = [];
+function renderHeartSlots(maxHearts) {
+  // 최대 체력 강화로 하트가 늘어나면 슬롯도 같이 늘어난다
+  heartsEl.innerHTML = "";
+  heartSpans = [];
+  for (var hi = 0; hi < maxHearts; hi++) {
+    var hs = document.createElement("span");
+    hs.className = "heart";
+    hs.textContent = "♥";
+    heartsEl.appendChild(hs);
+    heartSpans.push(hs);
+  }
+  if (typeof hudCache !== "undefined" && hudCache) hudCache.hearts = -1;
+}
+renderHeartSlots(Math.round(HERO_MAX_HP / TOUCH_DAMAGE));
+
+// ---------- cute synthesized sound (WebAudio, no audio files) ----------
+// Everything is soft and round: jelly pops, boings, twinkles and
+// music-box plucks. Even the boss, hurt and slam sounds stay cute —
+// low sounds always carry a sparkly harmonic so phone speakers hear them.
+// 배경음악과 효과음은 따로 켜고 끈다. 예전 단일 소리 설정
+// (hy-mini-hunt-sound)이 있으면 둘 다 그 값을 물려받는다.
 var SOUND_STORAGE_KEY = "hy-mini-hunt-sound";
 var BGM_STORAGE_KEY = "hy-mini-hunt-bgm";
 var SFX_STORAGE_KEY = "hy-mini-hunt-sfx";
@@ -216,13 +275,39 @@ var SFX = {
     }
   },
   limeCast: function (d) {
-    tone({ type: "triangle", freq: 720, freqEnd: 1568, dur: 0.15, vol: 0.07, delay: d });
-    tone({ freq: 2093, dur: 0.2, vol: 0.04, delay: d + 0.08 });
+    // 방어 스킬 시전음: 전사 방패 들어올리기 / 궁수 회전 바람 /
+    // 마법사 빛 반짝이(기존 컬러빛 느낌) / 폭탄술사 심지 지글거림
+    if (currentJob === "warrior") {
+      noiseFx({ freq: 300, freqEnd: 900, dur: 0.22, vol: 0.06, q: 1.2, delay: d });
+      pluck(1046.5, d + 0.05, 0.05, 0.45);
+    } else if (currentJob === "archer") {
+      noiseFx({ freq: 900, freqEnd: 2400, dur: 0.3, vol: 0.045, q: 2, delay: d });
+      twinkle([1760, 2349.3], d + 0.06, 0.04, 0.05);
+    } else if (currentJob === "bomber") { // 연막 심지 쉿 + 작은 펑 예고
+      noiseFx({ filter: "highpass", freq: 2600, dur: 0.45, vol: 0.035, delay: d });
+      pop(420, 760, 0.1, 0.05, d);
+    } else {
+      tone({ type: "triangle", freq: 720, freqEnd: 1568, dur: 0.15, vol: 0.07, delay: d });
+      tone({ freq: 2093, dur: 0.2, vol: 0.04, delay: d + 0.08 });
+      twinkle([2093, 2637, 3135.5], d + 0.1, 0.045, 0.05);
+    }
   },
   limeHit: function (d) {
-    tone({ type: "triangle", freq: 1568, freqEnd: 2093, dur: 0.14, vol: 0.08, delay: d });
-    pop(760, 340, 0.11, 0.08, d);
-    tone({ freq: 2637, dur: 0.22, vol: 0.035, delay: d + 0.05 });
+    // 방어 접촉음: 방패 쿵 / 회전 슬리퍼 팍 / 순간이동 반짝 / 연막 펑+쉿
+    if (currentJob === "warrior") {
+      pop(300, 80, 0.16, 0.16, d);
+      noiseFx({ filter: "lowpass", freq: 900, dur: 0.07, vol: 0.05, delay: d });
+    } else if (currentJob === "archer") {
+      pop(760, 280, 0.1, 0.09, d);
+      pluck(2093, d + 0.02, 0.03, 0.16);
+    } else if (currentJob === "bomber") { // 연막 펑! + 연기 쉿 소리
+      pop(520, 160, 0.14, 0.11, d);
+      noiseFx({ freq: 1400, freqEnd: 5200, dur: 0.55, vol: 0.045, q: 0.8, delay: d + 0.02 });
+    } else {
+      tone({ type: "triangle", freq: 1568, freqEnd: 2093, dur: 0.14, vol: 0.08, delay: d });
+      pop(760, 340, 0.11, 0.08, d);
+      tone({ freq: 2637, dur: 0.22, vol: 0.035, delay: d + 0.05 });
+    }
   },
   spinCast: function (d) {
     if (currentJob === "warrior") { // 왕슬리퍼 들어올리기: 무거운 휙 + 금빛 종
@@ -428,8 +513,10 @@ var SFX = {
     noiseFx({ freq: 2600, freqEnd: 1150, dur: 0.3, vol: 0.042, q: 2.2, delay: d + 0.02 }); // 화살 바람
     pluck(1568, d, 0.032, 0.2);
   },
-  archerVolley: function (d) { // 관통 화살 3발: 시위가 차례로 팅팅팅
-    for (var vi = 0; vi < 3; vi++) SFX.basicArcher(d + vi * 0.055);
+  archerPierce: function (d) { // 관통 화살 한 발: 굵은 시위 한 번 + 묵직한 바람
+    SFX.basicArcher(d);
+    tone({ type: "triangle", freq: 196, freqEnd: 131, dur: 0.2, vol: 0.07, delay: d });
+    noiseFx({ freq: 1800, freqEnd: 700, dur: 0.38, vol: 0.05, q: 1.6, delay: d + 0.02 });
   },
   archerBarrage: function (d) { // 빛화살 난사(3~7발): 빠르게 이어지는 시위 소리
     for (var bi2 = 0; bi2 < 7; bi2++) {
@@ -452,11 +539,6 @@ var SFX = {
   starLaunch: function (d) { // 유도 별 발사: 반짝이며 날아가는 소리
     twinkle([1760, 2349.3, 3135.5], d, 0.05, 0.05);
     noiseFx({ freq: 1400, freqEnd: 3000, dur: 0.3, vol: 0.032, q: 2, delay: d });
-  },
-  limeLaunch: function (d) { // 빛 마법 발사
-    tone({ type: "triangle", freq: 880, freqEnd: 1760, dur: 0.2, vol: 0.055, delay: d });
-    noiseFx({ freq: 1200, freqEnd: 2600, dur: 0.24, vol: 0.028, q: 2, delay: d });
-    pluck(2093, d + 0.06, 0.035, 0.3);
   },
   basicMageHit: function (d) {
     pop(520, 160, 0.3, 0.18, d);
@@ -716,12 +798,12 @@ function makeFileTrack(src, vol) {
 }
 // 여섯 곡 다 약 -14.5 LUFS로 크게 녹음돼 있어 효과음 아래에 깔리게
 // 낮춘다. 보스곡만 등장 임팩트를 위해 살짝 크게.
-var cozyTrack = makeFileTrack("src/audio/cozy-quest.mp3", 0.45);
-var mapTrack = makeFileTrack("src/audio/map-quest.mp3", 0.42);
-var pirateTrack = makeFileTrack("src/audio/sailors-haven.mp3", 0.42);
-var zombieTrack = makeFileTrack("src/audio/moonlight-graveyard.mp3", 0.42);
-var volcanoTrack = makeFileTrack("src/audio/magma-keep.mp3", 0.42);
-var bossTrack = makeFileTrack("src/audio/tiny-titans.mp3", 0.5);
+var cozyTrack = makeFileTrack("assets/audio/cozy-quest.mp3", 0.45);
+var mapTrack = makeFileTrack("assets/audio/map-quest.mp3", 0.42);
+var pirateTrack = makeFileTrack("assets/audio/sailors-haven.mp3", 0.42);
+var zombieTrack = makeFileTrack("assets/audio/moonlight-graveyard.mp3", 0.42);
+var volcanoTrack = makeFileTrack("assets/audio/magma-keep.mp3", 0.42);
+var bossTrack = makeFileTrack("assets/audio/tiny-titans.mp3", 0.5);
 var DUNGEON_TRACKS = { field: mapTrack, shoe: mapTrack,
                        pirate: pirateTrack, zombie: zombieTrack,
                        volcano: volcanoTrack };
@@ -902,4 +984,3 @@ bgmBtn.addEventListener("click", toggleBgm);
 sfxBtn.addEventListener("click", toggleSfx);
 updateSoundBtn();
 
-// ---------- canvas sizing ----------

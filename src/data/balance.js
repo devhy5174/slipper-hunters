@@ -1,12 +1,8 @@
 // ============================================================
 // src/data/balance.js
-// 밸런스 숫자 모음(BALANCE)과 시간·레벨에 따른 수치 계산 함수.
-// 숫자만 고치는 패스는 이 파일만 만지면 된다. 직업 수치도 BALANCE.jobs 안에 있다.
-//
-// 로딩 순서 주의: index.html의 <script> 순서대로 실행되며 전역 변수를 공유한다.
-// 파일 순서를 바꾸거나 모듈로 바꾸면 깨질 수 있다.
+// 밸런스 숫자(BALANCE)와 시간·레벨 수치 계산. 숫자 패스는 여기만.
+// 로딩 순서: index.html의 <script> 순서대로 실행되며 전역 변수를 공유한다.
 // ============================================================
-
 // 슬리퍼 헌터스 밸런스 숫자 모음.
 // 숫자만 고치는 패스는 이 파일만 만지면 된다. 엔진(engine.ts)은 여기서 읽어 쓴다.
 //
@@ -40,13 +36,15 @@ var BALANCE = {
   transformDamageMul: 1.2, // Lv.5부터 공격력 +20% (조용히 적용)
 
   // ----- 스킬 버튼 -----
-  // 1번 버튼은 직업 스킬(자동 기본 공격의 강화판, 수치는 jobs[].skill).
+  // 1번 버튼은 전 직업 공통 기본공격 발차기, 2번 버튼은 직업 스킬
+  // (기본 공격의 강화판, 수치는 jobs[].skill).
   // 쿨타임 0.85초로 기존 주먹(0.55초) 수준으로 짧게 잡고, 대신
   // 한 방 피해는 주먹(14~20)보다 조금만 세게 해서 과하지 않게 했다.
   skills: {
     job:   { frames: "attack", dur: 0.48, fireAt: 0.26, cooldown: 0.85,
              dmgMin: 16, dmgMax: 22, range: 200, knock: 420 },
-    // 발차기: 발이 뻗는 프레임에 신발 색 슬리퍼가 한 마리에게 날아가고 부메랑으로 돌아온다
+    // 발차기(1번, 전 직업 공통 기본공격): 발이 뻗는 프레임에 신발 색
+    // 슬리퍼가 한 마리에게 날아가고 부메랑으로 돌아온다
     kick:  { frames: "kick", dur: 0.46, fireAt: 0.24, cooldown: 1.6,
              dmgMin: 20, dmgMax: 28, range: 172, arcDot: -0.35, knock: 460,
              projSpeed: 560 },
@@ -56,8 +54,13 @@ var BALANCE = {
     // (여러 마리를 맞히는 직업 스킬은 한 마리당 배율로 나눈다).
     star:  { frames: "cast", dur: 0.58, fireAt: 0.34, cooldown: 1.8,
              dmgMin: 22, dmgMax: 30, projSpeed: 430, knock: 170 },
-    lime:  { frames: "cast", dur: 0.5, fireAt: 0.28, cooldown: 1.1,
-             dmgMin: 16, dmgMax: 24, projSpeed: 640, knock: 150 },
+    // 방어 스킬(4번): 옛 컬러빛 투사체를 직업별 방어로 교체했다.
+    // 내부 키는 기존 lime를 유지해 쿨타임·버튼·강화 카드 연결을
+    // 그대로 쓴다. 피해는 없고 밀어내기·회피·접근 차단만 한다.
+    // 직업별 쿨타임·동작 시간은 skillDef에서 덮어쓴다
+    // (전사 6.5초 / 궁수 8.5초 / 마법사 7초 / 폭탄술사 9.5초).
+    lime:  { frames: "cast", dur: 0.55, fireAt: 0.18, cooldown: 7,
+             knock: 520 },
     // 땅찍기(5번): 직업마다 연출·범위 모양이 다르다(전사 금빛 충격파 /
     // 궁수 부채꼴 화살비 / 폭탄술사 대폭발 / 마법사 기존 회전 땅찍기).
     // 피해·쿨타임은 전 직업 공통으로 기존 수준 유지.
@@ -72,7 +75,8 @@ var BALANCE = {
 
   // ----- 직업 (1.5단계) -----
   // 캐릭터는 외형, 직업은 기본 공격·능력치를 정한다. 직업마다 포즈 시트가 따로 있다.
-  // 기본 공격은 자동 발동이며 기존 스킬 5종 위에 얹는다. 한 판 클리어
+  // 기본 공격은 AUTO를 켰을 때만 자동 발동하고, 수동일 때는 스킬
+  // 버튼을 눌러야 공격이 나간다. 한 판 클리어
   // 감각을 1단계와 비슷하게 유지하려고 보스 체력을 올렸다(현재 3500, 아래 보스 항목 참고).
   // 직업별 단일 대상 DPS(기본): 전사 약 16.5(부채꼴) / 궁수 약 17.7(관통) /
   // 마법사 약 11.7(넓은 범위) / 폭탄술사 약 14.1(폭발). 범위·속도·체력으로 균형.
@@ -80,7 +84,7 @@ var BALANCE = {
     warrior: { hpBonus: 40, speedMul: 0.92, // 하트 7개, 이동 살짝 느림
       basic: { cooldown: 1.15, dmgMin: 16, dmgMax: 22, range: 132,
                halfAngle: 1.08, knock: 400 },
-      // 직업 스킬: 왕슬리퍼 큰 내려찍기 (자동 휘두르기보다 넓고 세게)
+      // 직업 스킬: 왕슬리퍼 큰 내려찍기 (기본 휘두르기보다 넓고 세게)
       skill: { frames: "attack", dur: 0.52, fireAt: 0.30, cooldown: 0.85,
                dmgMin: 20, dmgMax: 27, range: 172, halfAngle: 1.22, knock: 560 } },
     archer: { hpBonus: 0, speedMul: 1.14, // 하트 5개, 이동 빠름
@@ -89,10 +93,11 @@ var BALANCE = {
       // 카드는 피해로 전환된다 (archerRangeMul / ARCHER_RANGE_CAP).
       basic: { cooldown: 0.62, dmgMin: 9, dmgMax: 13, range: 340,
                projSpeed: 740, hitWidth: 34, knock: 130 },
-      // 직업 스킬: 관통 화살 3발 부채꼴 (자동 한 발의 강화판)
+      // 직업 스킬: 관통 화살 한 발 (기본 화살보다 굵고 세게 일직선 관통.
+      // 여러 발을 쏘는 건 3번 빛화살 난사 몫이라 겹치지 않는다)
       skill: { frames: "attack", dur: 0.44, fireAt: 0.26, cooldown: 0.85,
-               dmgMin: 11, dmgMax: 17, range: 380, projSpeed: 790,
-               hitWidth: 32, spread: 0.20, knock: 170 } },
+               dmgMin: 20, dmgMax: 28, range: 380, projSpeed: 830,
+               hitWidth: 44, knock: 220 } },
     mage: { hpBonus: 0, speedMul: 1.0,
       basic: { cooldown: 2.4, dmgMin: 24, dmgMax: 32, range: 560,
                radius: 122, fallDelay: 0.48, knock: 280 },
@@ -103,7 +108,7 @@ var BALANCE = {
     bomber: { hpBonus: 20, speedMul: 0.97, // 하트 6개
       basic: { cooldown: 1.7, dmgMin: 20, dmgMax: 28, range: 500,
                radius: 96, throwTime: 0.55, knock: 480 },
-      // 직업 스킬: 폭탄슬리퍼 3개가 차례로 폭발 (한 개 피해는 낮게)
+      // 직업 스킬: 폭탄 3개가 차례로 폭발 (한 개 피해는 낮게)
       skill: { frames: "attack", dur: 0.48, fireAt: 0.26, cooldown: 0.85,
                dmgMin: 8, dmgMax: 13, range: 560, radius: 94,
                throwTime: 0.5, knock: 460 } }
@@ -277,12 +282,19 @@ function bossScaleAt(elapsed, level) {
         Math.max(0, elapsed - BALANCE.stageDuration) / 60);
 }
 function bossHpAt(elapsed, level) {
-  return Math.round(BALANCE.bossHp * bossScaleAt(elapsed, level));
+  var base = (typeof dungeonDef === "function" && dungeonDef().bossHp)
+    || BALANCE.bossHp;
+  // 첫 보스는 던전별 지정 체력 그대로. 클리어 후 재등장 보스만
+  // 시간·레벨·무한 구간 배율로 더 강해진다.
+  if (!endless) return base;
+  return Math.round(base * bossScaleAt(elapsed, level));
 }
 function bossSpeedAt(elapsed, level) {
   var bonus = Math.min(BALANCE.bossSpeedCapBonus,
     Math.max(0, elapsed - BALANCE.bossAt) * BALANCE.bossSpeedTimeStep
     + Math.max(0, (level || 1) - 15) * BALANCE.bossSpeedLevelStep);
-  return BALANCE.bossSpeed + bonus;
+  var speedMul = (typeof dungeonDef === "function" && dungeonDef().speedMul) || 1;
+  return (BALANCE.bossSpeed + bonus) * speedMul;
 }
 "use strict";
+

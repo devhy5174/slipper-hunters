@@ -1,66 +1,8 @@
 // ============================================================
 // src/game/combat.js
-// 전투: 피해·처치, 스킬 시전(직업 스킬/발차기/별 마법/땅찍기/필살기),
-// 직업 기본 공격과 투사체·폭발 처리.
-//
-// 로딩 순서 주의: index.html의 <script> 순서대로 실행되며 전역 변수를 공유한다.
-// 파일 순서를 바꾸거나 모듈로 바꾸면 깨질 수 있다.
+// 피해·처치, 스킬·방어 스킬·필살기, 직업 기본 공격.
+// 로딩 순서: index.html의 <script> 순서대로 실행되며 전역 변수를 공유한다.
 // ============================================================
-
-function damageMonster(m, kind, fromX, fromY, dmgScale) {
-  if (m.dead || m.dying > 0) return;
-  var skill = kind === "bomb"
-    ? { dmgMin: BALANCE.bombDamage, dmgMax: BALANCE.bombDamage, knock: 520 }
-    : kind === "basic" ? jobBalance().basic
-    : kind === "job" ? jobBalance().skill
-    : SKILLS[kind];
-  var crit = kind !== "bomb" && Math.random() < mods.critChance;
-  var dmg = Math.round(rand(skill.dmgMin, skill.dmgMax) *
-                       (1 + (level - 1) * BALANCE.levelDamageStep) *
-                       (transformed ? TRANSFORM_DMG_MUL : 1) *
-                       mods.dmgMul * permDmgMul() * (mods.skillMul[kind] || 1) *
-                       (kind === "basic" ? mods.job.dmgMul : 1) *
-                       (dmgScale || 1) *
-                       (crit ? 1.8 : 1));
-  m.hp -= dmg;
-  m.hitT = 0.42;
-  var def = monDef(m);
-  if (m.isBoss) m.stun = Math.max(m.stun, 0.1);
-  else m.stun = Math.max(m.stun, (kind === "spin" ? 0.65 : kind === "kick" ? 0.5 : 0.34) * def.stunMul);
-  // hitting a spitter mid-puff interrupts the spit (before the blob leaves)
-  if (m.type === "spit" && m.spitT > 0 && !m.spitFired) {
-    m.spitT = 0;
-    m.spitCd = Math.max(m.spitCd, 1.3);
-  }
-  // same for the queen mid-puff: the spread is cancelled, briefly delayed
-  if (m.bossKind === "queen" && m.mode === "throw" && !m.throwFired) {
-    m.mode = "chase";
-    m.modeT = 0;
-    m.throwCd = Math.max(m.throwCd, 1.6);
-  }
-  var dx = m.x - fromX, dy = monCenterY(m) - fromY;
-  var len = Math.sqrt(dx * dx + dy * dy) || 1;
-  var knockScale = def.knockMul; // boss and tank barely budge, fast jelly flies
-  var knockPow = skill.knock * (kind === "basic" ? mods.job.knockMul : 1);
-  m.kx += (dx / len) * knockPow * knockScale;
-  m.ky += (dy / len) * knockPow * 0.7 * knockScale;
-  if (m.isBoss) updateBossBar();
-  m.face = hero.x >= m.x ? 1 : -1;
-  hitFx(kind, m.x, monCenterY(m));
-  // 기본 공격 소리는 직업별 발동/폭발 소리가 대신한다 (겹쳐 시끄럽지 않게)
-  if (m.hp > 0 && kind !== "bomb" && kind !== "basic") playSfx(kind === "spin" ? "spinHit" : kind + "Hit");
-  addFloater(crit ? dmg + "!" : String(dmg), m.x + rand(-8, 8), monCenterY(m) - 34 * SF,
-             crit ? 40 : 30, crit ? "#ffd23e" : skillColor(kind));
-  if (!reduced) shake = Math.max(shake, kind === "ult" ? (currentJob === "mage" ? 7 : 9)
-    : kind === "spin" ? (currentJob === "mage" ? 8 : 10)
-    : kind === "kick" ? 5 : kind === "job" ? 4.5 : kind === "basic" ? 2.5 : 3);
-  if (!reduced && currentJob !== "mage" && (kind === "spin" || kind === "ult") &&
-      (m.isBoss || m.type === "tank" || m.type === "ugg") && hitStop <= 0) {
-    hitStop = Math.max(hitStop, 0.04); // 큰 적을 때릴 때 묵직하게 멈칫
-  }
-  if (m.hp <= 0) killMonster(m);
-}
-
 function killMonster(m) {
   m.hp = 0;
   kills += 1;
@@ -101,13 +43,16 @@ function killMonster(m) {
       endless = true;
       endClear = true;
       if (!clearCounted) { clearCounted = true; Records.addClear(); }
+      var newlyUnlocked = unlockNextDungeon(currentDungeon);
       runCoins += BALANCE.clearCoinBonus;
       bankRunCoins(); // 클리어 보너스도 즉시 저장
       nextEndlessEventAt = elapsed + BALANCE.endlessEventEvery;
       hero.invuln = Math.max(hero.invuln, 1.0); // 축하 연출 동안 안전하게
       playSfx("stageClear", 0.25);
       showBanner(monDef(m).name + " 처치!",
-        "클리어! 이제 무한 성장 · 보너스 +" + BALANCE.clearCoinBonus + " 코인");
+        newlyUnlocked
+          ? "클리어! " + DUNGEONS[newlyUnlocked].name + " 던전이 열렸어!"
+          : "클리어! 이제 무한 성장 · 보너스 +" + BALANCE.clearCoinBonus + " 코인");
       if (!reduced) {
         for (var bi = 0; bi < 3; bi++) {
           spinBurstFx(W * (0.28 + bi * 0.22), H * 0.34, pal());
@@ -155,8 +100,15 @@ function killMonster(m) {
 function heroTakeDamage(fromMonster, fromProjectile) {
   if (hero.invuln > 0 || state !== "playing") return;
   if (hero.action && (hero.action.kind === "spin" || hero.action.kind === "ult")) return; // invulnerable while spinning / casting ult
+  // 방패돌진·순간이동 중에는 맞지 않는다 (회전방패는 밀어내기로 막는다)
+  if (hero.defense && (hero.defense.job === "warrior" ||
+                       hero.defense.job === "mage")) return;
+  // 연막 안에 숨어 있으면 몹이 못 찾아 닿아도 맞지 않는다.
+  // 연막 밖으로 나가면 다시 보이므로 그때부터는 맞는다.
+  if (heroInSmoke()) return;
   if (mods.shield > 0) {
     mods.shield -= 1;
+    saveGrowthFromRun(); // 쓴 보호막은 다음 판에 되살아나지 않는다
     playSfx("heartPickup");
     hero.invuln = 1.2 + mods.invulnBonus;
     ringFx(hero.x, hero.y - 6, "rgba(165,216,255,.95)");
@@ -193,8 +145,458 @@ function heroTakeDamage(fromMonster, fromProjectile) {
     fromMonster.ky += (dy / len) * 230 * shove;
     fromMonster.pauseT = (fromMonster.type === "tank" || fromMonster.type === "ugg") ? 0.55 : 0.9;
   }
+  // 피격 반응: 컨트롤하지 않고 가만히 있다가 맞으면 발차기 한 번을
+  // 예약한다. AUTO 자동사냥과는 별개라 AUTO가 꺼져 있어도 반응하고,
+  // 반응이 끝나면 다시 가만히 서 있는다(계속 쫓아가며 때리지 않는다).
+  // 직접 조종 중이거나 방금 스킬을 쓴 뒤라면 예약하지 않는다.
+  if (hero.hp > 0 && !autoHunt && !manualInputActive() &&
+      idleControlT >= KICK_REACTION_IDLE) {
+    kickReaction = { target: fromMonster || null, t: 1.4 };
+  }
   updateHud(true);
   if (hero.hp <= 0) endRun("hp");
+}
+
+// 예약된 발차기 피격 반응을 실행한다. 피격 경직(hitT)이 풀린 뒤
+// 쿨타임이 돌아오면 한 번만 차고 끝난다. 그 사이에 플레이어가 직접
+// 조종을 시작하거나 AUTO를 켜면 취소되고, 때린 몹이 사라지고
+// 발차기 범위 안에도 몹이 없으면 차는 대신 다시 가만히 있는다.
+function updateKickReaction(dt) {
+  if (!kickReaction) return;
+  if (state !== "playing" || autoHunt || manualInputActive()) {
+    kickReaction = null;
+    return;
+  }
+  kickReaction.t -= dt;
+  var target = kickReaction.target;
+  var targetAlive = !!(target && !target.dead && !(target.dying > 0) &&
+                       isFinite(target.x) && isFinite(target.y));
+  var near = nearestMonster(SKILLS.kick.range * SF + 48);
+  if ((!targetAlive && !near) || kickReaction.t <= 0) {
+    kickReaction = null; // 몹이 사라졌거나 너무 오래 지남: 다시 가만히
+    return;
+  }
+  if (hero.hitT > 0 || hero.action || cooldowns.kick > 0) return;
+  kickReaction = null;
+  if (targetAlive) hero.face = target.x >= hero.x ? 1 : -1;
+  castSkill("kick");
+  // 반응 발차기 자체는 플레이어 입력이 아니므로, 동작 중에도
+  // 무입력 시간은 계속 쌓여 다음 피격에도 반응할 수 있다.
+  if (hero.action && hero.action.kind === "kick") hero.action.reaction = true;
+}
+// 직접 입력(이동·스킬·AUTO 버튼)이 들어오면 무입력 시간을 비우고
+// 대기 중인 피격 반응도 취소한다. 조종은 플레이어 몫으로 돌아간다.
+function markManualControl() {
+  idleControlT = 0;
+  kickReaction = null;
+}
+
+// ---------- 방어 스킬(4번) ----------
+// 옛 컬러빛 투사체를 직업별 방어로 교체했다. 내부 키는 lime 그대로다.
+// 피해는 주지 않고, 짧게 막고·밀어내고·빠져나오는 데만 쓴다.
+// 전사 방패돌진 / 궁수 회전방패 / 마법사 순간이동 / 폭탄술사 연막폭탄.
+// 연막은 바로 나오지 않는다: 폭탄을 발 앞 바닥으로 던지는 모습
+// (손에서 떠나 포물선으로 떨어져 바닥에 닿는 약 0.46초)을 먼저
+// 보여주고, 닿은 뒤에야 펑 터져 연막이 깔린다. 터지기 전에는
+// 숨어 있는 게 아니라 몹이 그대로 쫓아온다(대신 던지는 동안은
+// 짧게 무적이라 억울하게 맞지 않는다). 연막은 터뜨린 자리에
+// 남고 캐릭터는 그대로 보인다. 연막 안에 숨어 있는 동안 몹이
+// 못 찾아 헤매고(몬스터 이동 쪽), 닿아도 맞지 않는다
+// (heroTakeDamage). 밖으로 나가면 다시 쫓아온다.
+function smokeDefense() {
+  return hero && hero.defense && hero.defense.job === "bomber"
+    ? hero.defense : null;
+}
+function heroInSmoke() {
+  var def = smokeDefense();
+  if (!def || !def.burst) return false; // 던지는 중에는 아직 안 숨었다
+  var dx = hero.x - def.x, dy = (hero.y - def.y) / 0.78;
+  return dx * dx + dy * dy <= def.radius * def.radius;
+}
+function defensePushMonster(m, fromX, fromY, power, pause) {
+  if (!m || m.dead || m.dying > 0) return;
+  var dx = m.x - fromX, dy = monCenterY(m) - fromY;
+  var len = Math.sqrt(dx * dx + dy * dy) || 1;
+  var def = monDef(m);
+  m.kx += (dx / len) * power * def.knockMul;
+  m.ky += (dy / len) * power * 0.72 * def.knockMul;
+  if (!m.isBoss) {
+    m.pauseT = Math.max(m.pauseT || 0, (pause || 0.35) * def.stunMul);
+    m.stun = Math.max(m.stun || 0, 0.16 * def.stunMul);
+  }
+  // 자폭 젤리 심지가 켜졌으면 밀어내며 잠깐 멈춰 폭발을 늦춘다
+  if (m.type === "boom" && m.fuseT > 0) m.fuseT = Math.min(m.fuseT, 0.25);
+}
+function teleportSparkleFx(x, y, big) {
+  // 사라진 자리·나타난 자리 반짝이: 캐릭터 빛 색 파편 + 별 + 링.
+  // 옛 컬러빛 궤적 느낌을 그대로 살린다.
+  var P = pal();
+  limeBurstFx(x, y);
+  ringFx(x, y + 8 * SF, P.lightRing);
+  addParticle({ type: "ring", x: x, y: y + 8 * SF, vx: 0, vy: 0,
+                size: 20 * SF, rot: 0, vr: 0, life: -0.1, maxLife: 0.5,
+                color: P.starRing });
+  var n = Math.round((big ? 16 : 11) * (reduced ? 0.45 : 1));
+  var colors = [P.light, P.lightLight, P.lightPale, "#ffffff", P.star];
+  for (var i = 0; i < n; i++) {
+    var a = (i / n) * Math.PI * 2 + rand(-0.25, 0.25);
+    var sp = rand(45, 145) * SF;
+    addParticle({
+      type: i % 3 === 0 ? "star" : "spark",
+      x: x + rand(-18, 18) * SF, y: y + rand(-28, 18) * SF,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.72 - rand(25, 80),
+      size: rand(6, 12) * SF, rot: rand(0, 6.28), vr: rand(-8, 8),
+      life: -rand(0, 0.12), maxLife: rand(0.45, 0.8),
+      color: colors[i % colors.length], grav: 0.12
+    });
+  }
+  // 빛 기둥이 짧게 솟아 사라진 자리를 표시한다
+  addParticle({ type: "pillar", x: x, y: y + 42 * SF, vx: 0, vy: 0,
+                size: 118 * SF, w: 30 * SF, rot: 0, vr: 0,
+                life: 0, maxLife: 0.5, color: P.lightRing });
+}
+function findTeleportSpot() {
+  // 몹이 없는 공간: 후보 지점마다 가장 가까운 몹까지의 거리를 재고,
+  // 지금 자리보다 확실히 안전하면서 너무 멀지 않은 곳을 고른다.
+  // 후보는 화면 안쪽 격자 + 현재 위치 반대쪽 + 가장자리 안전지대.
+  var alive = aliveMonsters();
+  var minX = 104, maxX = W - 104, minY = 208, maxY = H - 188;
+  var candidates = [];
+  var gx, gy;
+  for (gx = minX; gx <= maxX; gx += Math.max(54, (maxX - minX) / 5)) {
+    for (gy = minY; gy <= maxY; gy += Math.max(64, (maxY - minY) / 5)) {
+      candidates.push({ x: gx, y: gy });
+    }
+  }
+  candidates.push({ x: W / 2, y: H * 0.55 });
+  candidates.push({ x: W - hero.x, y: H * 1.1 - hero.y });
+  candidates.push({ x: minX + 18, y: minY + 30 });
+  candidates.push({ x: maxX - 18, y: minY + 30 });
+  candidates.push({ x: minX + 18, y: maxY - 18 });
+  candidates.push({ x: maxX - 18, y: maxY - 18 });
+  var power = defensePower();
+  var best = null, bestScore = -Infinity;
+  candidates.forEach(function (c) {
+    c.x = Math.max(minX, Math.min(maxX, c.x));
+    c.y = Math.max(minY, Math.min(maxY, c.y));
+    var nearest = Infinity, crowd = 0;
+    alive.forEach(function (m) {
+      var d = dist(c.x, c.y - 40 * SF, m.x, monCenterY(m));
+      if (d < nearest) nearest = d;
+      if (d < 150 * SF) crowd += (150 * SF - d) / (150 * SF);
+    });
+    if (!alive.length) nearest = 360 * SF;
+    var travel = dist(hero.x, hero.y, c.x, c.y);
+    // 너무 가까우면 탈출이 안 되고, 너무 멀면 화면 반대편으로 튄다.
+    // 기본은 130~350px 이동을 선호하고, 몹과의 거리·한산함을 가장
+    // 크게 본다. 방어 카드(순간이동 거리)를 쌓으면 선호 거리 구간이
+    // 배율만큼 멀어지고, 먼 지점에 가산점이 붙어 더 멀리 옮겨간다.
+    var lowBand = 130 * power, highBand = 350 * power;
+    var travelScore = travel < lowBand * SF ? travel / SF - lowBand
+      : travel > highBand * SF ? highBand - travel / SF : 24;
+    var edge = Math.min(c.x - minX, maxX - c.x, c.y - minY, maxY - c.y);
+    var score = Math.min(nearest / SF, 300) * 1.35
+      - crowd * 85 + travelScore * 0.55
+      + Math.min(travel / SF, 620) * 0.16 * Math.max(0, power - 1)
+      + Math.min(edge / SF, 70) * 0.35
+      + rand(0, 14) * power;
+    if (score > bestScore) { bestScore = score; best = c; }
+  });
+  return best || { x: W / 2, y: H * 0.55 };
+}
+function fireDefenseSkill(target) {
+  var power = defensePower();
+  var design = currentSlipper;
+  if (currentJob === "warrior") {
+    // 앞에 왕슬리퍼 방패가 나타나며 앞으로 돌진한다. 방향은 시전 때
+    // 잡은 이동 방향/목표 방향(action.defenseDir)을 쓴다.
+    var act = hero.action;
+    var dx = act && act.defenseDir ? act.defenseDir.x : hero.face;
+    var dy = act && act.defenseDir ? act.defenseDir.y : 0;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    dx /= len; dy /= len;
+    hero.face = dx >= 0 ? 1 : -1;
+    hero.defense = {
+      // 방어 카드 배율만큼 돌진 시간이 길어져 거리도 그만큼 늘어난다
+      job: "warrior", t: 0, dur: 0.42 * power, dx: dx, dy: dy,
+      radius: 92 * SF * (0.92 + power * 0.08), design: design,
+      trailT: 0
+    };
+    hero.invuln = Math.max(hero.invuln, 0.72 + power * 0.12);
+    playSfx("limeHit");
+    ringFx(hero.x + dx * 54 * SF, heroCenterY() + dy * 34 * SF,
+           "rgba(255,210,62,.95)");
+    jobBurstFx(hero.x + dx * 48 * SF, heroCenterY() + dy * 28 * SF,
+               ["#ffffff", "#fff3b0", "#ffd23e", "#ff9d0a"],
+               12, 210 * SF, 11 * SF, 0);
+    addFloater("방패돌진!", hero.x, hero.y - 142 * SF, 27, "#ffd23e");
+    if (!reduced) shake = Math.max(shake, 4);
+  } else if (currentJob === "archer") {
+    // 슬리퍼가 주변을 빙빙 도는 민트 회전방패. 닿은 몹은 밀려난다.
+    hero.defense = {
+      job: "archer", t: 0, dur: 2.4 * power, dx: hero.face, dy: 0,
+      radius: 86 * SF * (0.94 + power * 0.06), design: design,
+      trailT: 0, angle: rand(0, Math.PI * 2)
+    };
+    hero.invuln = Math.max(hero.invuln, 0.35);
+    playSfx("limeHit");
+    ringFx(hero.x, hero.y - 6, "rgba(46,230,168,.95)");
+    jobBurstFx(hero.x, heroCenterY(),
+               ["#ffffff", "#a7f3d0", "#5eead4", "#2ee6a8"],
+               14, 220 * SF, 11 * SF, 0);
+    addFloater("회전방패!", hero.x, hero.y - 142 * SF, 27, "#2ee6a8");
+  } else if (currentJob === "mage") {
+    // 몹 없는 공간으로 순간이동. 사라진 자리와 나타난 자리 모두
+    // 캐릭터 빛 색 반짝이가 남고, 착지 직후 짧게 무적이다.
+    var fromX = hero.x, fromY = hero.y;
+    var spot = findTeleportSpot();
+    teleportSparkleFx(fromX, fromY - 42 * SF, true);
+    // 사라진 자리에 장착 신발 잔상이 잠깐 남는다
+    addParticle({ type: "defenseshoe", x: fromX, y: fromY - 34 * SF,
+                  vx: 0, vy: -18, size: 44 * SF, rot: hero.face * -0.18,
+                  vr: hero.face * 1.4, life: 0, maxLife: 0.55,
+                  color: pal().light, design: design, face: hero.face });
+    hero.x = spot.x;
+    hero.y = spot.y;
+    clampToArena(hero);
+    hero.defense = {
+      job: "mage", t: 0, dur: 0.72 * power, dx: hero.face, dy: 0,
+      radius: 64 * SF, design: design, trailT: 0,
+      fromX: fromX, fromY: fromY
+    };
+    hero.invuln = Math.max(hero.invuln, 0.72 + power * 0.18);
+    teleportSparkleFx(hero.x, heroCenterY(), true);
+    addParticle({ type: "defenseshoe", x: hero.x, y: hero.y - 34 * SF,
+                  vx: 0, vy: -10, size: 40 * SF, rot: hero.face * 0.14,
+                  vr: hero.face * -1.1, life: 0, maxLife: 0.45,
+                  color: pal().light, design: design, face: hero.face });
+    playSfx("limeHit");
+    addFloater(defenseName() + "!", hero.x, hero.y - 142 * SF, 26,
+               pal().light);
+    // 착지 지점 가까이 몹이 있으면 살짝 밀어 공간을 만든다
+    aliveMonsters().slice().forEach(function (m) {
+      if (dist(hero.x, heroCenterY(), m.x, monCenterY(m)) <
+          92 * SF + targetBonus(m)) {
+        defensePushMonster(m, hero.x, heroCenterY(), 330 * power, 0.4);
+      }
+    });
+  } else { // bomber: 연막폭탄을 발 앞 바닥으로 던진다. 연막은
+    // 폭탄이 바닥에 닿아 터진 뒤에야 깔린다(burstSmokeBomb).
+    throwBomberHand(0.85); // 던진 폭탄이 날아가는 동안 손이 빈다
+    var throwDur = reduced ? 0.22 : 0.46; // 비행 + 바닥에 닿아 찌그러지는 찰나
+    hero.defense = {
+      job: "bomber", t: 0, dur: throwDur + 2.6 * power,
+      dx: hero.face, dy: 0,
+      // 터지는 자리 = 발 앞 바닥. 연막 중심이라 캐릭터가 안에 든다.
+      // 손에서 앞으로 던져지는 거리가 보이게 착지점을 앞에 둔다.
+      x: hero.x + hero.face * 56 * SF, y: hero.y + 2 * SF,
+      // 던지기 시작점(손 높이)과 구간
+      sx: hero.x + hero.face * 22 * SF, sy: hero.y - 62 * SF,
+      throwDur: throwDur, flightDur: throwDur - (reduced ? 0.04 : 0.1),
+      burst: false,
+      radius: 152 * SF * (0.92 + power * 0.08), design: design,
+      trailT: 0, questionT: 0.25
+    };
+    // 던지는 동안은 아직 안 숨었으니, 터질 때까지 짧게 무적으로
+    // 덮어 던지는 연출 때문에 맞는 일이 없게 한다
+    hero.invuln = Math.max(hero.invuln, throwDur + 0.35);
+    playSfx("slipperThrow"); // 휙 던지는 소리, 펑은 착지 때
+  }
+}
+// 연막폭탄 착지 폭발: 바닥에 닿은 폭탄이 펑 터져 연막이 깔린다.
+// 링·충격파·뭉게구름·글자·가까운 몹 밀어내기는 전부 이 순간에
+// 일어난다(던지는 동안에는 아무것도 안 나온다).
+function burstSmokeBomb(def) {
+  var power = defensePower();
+  playSfx("limeHit"); // 연막 펑! + 연기 쉿
+  ringFx(def.x, def.y - 6, "rgba(207,200,232,.95)");
+  addParticle({ type: "shockwave", x: def.x, y: def.y - 4, vx: 0, vy: 0,
+                size: def.radius, rot: 0, vr: 0,
+                life: 0, maxLife: 0.55, color: "rgba(168,160,200,.9)" });
+  jobBurstFx(def.x, def.y - 34 * SF,
+             ["#ffffff", "#e6e0ff", "#cfc8e8", "#ff9d3c"],
+             14, 230 * SF, 11 * SF, 0);
+  // 연막 뭉게구름이 터진 자리에서 한 번에 피어오른다
+  for (var si = 0; si < (reduced ? 7 : 14); si++) {
+    var sa = rand(0, Math.PI * 2), sd = rand(0, 0.75);
+    addParticle({
+      type: "smoke",
+      x: def.x + Math.cos(sa) * def.radius * sd,
+      y: def.y - 26 * SF + Math.sin(sa) * def.radius * 0.55 * sd,
+      vx: Math.cos(sa) * rand(14, 42), vy: rand(-30, -12),
+      size: rand(30, 54) * SF, rot: rand(0, 6.28), vr: rand(-0.5, 0.5),
+      life: -rand(0, 0.15), maxLife: rand(0.9, 1.5),
+      color: si % 3 === 0 ? "230,224,255" : si % 3 === 1 ? "207,200,232" : "168,160,200"
+    });
+  }
+  addFloater("연막폭탄 펑!", def.x, def.y - 150 * SF, 27, "#e6e0ff");
+  if (!reduced) shake = Math.max(shake, 2.5);
+  // 터지는 순간 바짝 붙어 있던 몹은 펑에 살짝 밀려나 숨을 틈이 생긴다
+  aliveMonsters().slice().forEach(function (m) {
+    var d = dist(def.x, def.y - 24 * SF, m.x, monCenterY(m));
+    if (d < def.radius * 0.62 + targetBonus(m)) {
+      defensePushMonster(m, def.x, def.y - 24 * SF,
+                         (m.isBoss ? 200 : 420) * power, 0.45);
+      m.defenseHitT = 0.45;
+    }
+  });
+}
+function updateDefense(dt) {
+  if (!hero || !hero.defense) return;
+  var def = hero.defense;
+  def.t += dt;
+  var power = defensePower();
+  if (def.job === "warrior") {
+    // 돌진 중 방패 앞쪽 부채꼴 안 몹을 막고 밀어낸다
+    var shieldX = hero.x + def.dx * 58 * SF;
+    var shieldY = heroCenterY() + def.dy * 38 * SF;
+    def.trailT -= dt;
+    if (!reduced && def.trailT <= 0) {
+      def.trailT = 0.035;
+      addParticle({
+        type: Math.random() < 0.4 ? "spark" : "dot",
+        x: shieldX + rand(-24, 24) * SF, y: shieldY + rand(-30, 30) * SF,
+        vx: -def.dx * rand(60, 140), vy: rand(-24, 24),
+        size: rand(4, 8) * SF, rot: rand(0, 6.28), vr: rand(-7, 7),
+        life: 0, maxLife: rand(0.2, 0.36),
+        color: Math.random() < 0.35 ? "#ffffff" : "#ffd23e"
+      });
+    }
+    aliveMonsters().slice().forEach(function (m) {
+      var mx = m.x - hero.x, my = monCenterY(m) - heroCenterY();
+      var d = Math.sqrt(mx * mx + my * my) || 1;
+      var dot = (mx / d) * def.dx + (my / d) * def.dy;
+      if (d < def.radius + 34 * SF + targetBonus(m) && dot > -0.15 &&
+          !(m.defenseHitT > 0)) {
+        m.defenseHitT = 0.5;
+        defensePushMonster(m, hero.x - def.dx * 18 * SF,
+                           heroCenterY() - def.dy * 12 * SF,
+                           (m.isBoss ? 360 : 680) * power, 0.5);
+        hitFx("lime", m.x, monCenterY(m));
+        playSfx("limeHit");
+        if (!reduced) shake = Math.max(shake, m.isBoss ? 5 : 3.5);
+      }
+    });
+  } else if (def.job === "archer") {
+    def.angle += dt * (reduced ? 3.2 : 7.2);
+    def.trailT -= dt;
+    if (!reduced && def.trailT <= 0) {
+      def.trailT = 0.05;
+      var ta = def.angle + rand(-0.4, 0.4);
+      addParticle({
+        type: Math.random() < 0.45 ? "spark" : "dot",
+        x: hero.x + Math.cos(ta) * def.radius,
+        y: heroCenterY() + Math.sin(ta) * def.radius * 0.72,
+        vx: -Math.sin(ta) * 70, vy: rand(-12, 24),
+        size: rand(4, 7.5) * SF, rot: rand(0, 6.28), vr: rand(-7, 7),
+        life: 0, maxLife: rand(0.22, 0.38),
+        color: Math.random() < 0.35 ? "#ffffff" : "#2ee6a8"
+      });
+    }
+    aliveMonsters().slice().forEach(function (m) {
+      var d = dist(hero.x, heroCenterY(), m.x, monCenterY(m));
+      if (d < def.radius + 30 * SF + targetBonus(m) && !(m.defenseHitT > 0)) {
+        m.defenseHitT = 0.55;
+        defensePushMonster(m, hero.x, heroCenterY(),
+                           (m.isBoss ? 300 : 560) * power, 0.42);
+        hitFx("lime", m.x, monCenterY(m));
+        playSfx("limeHit");
+      }
+    });
+  } else if (def.job === "bomber" && !def.burst) {
+    // 던지는 중: 폭탄 뒤로 연기 꼬리와 심지 불꽃이 따라붙고,
+    // 바닥에 닿아 찌그러지는 찰나가 지나면 펑 터진다.
+    def.trailT -= dt;
+    if (!reduced && def.trailT <= 0) {
+      def.trailT = 0.03;
+      var bp = smokeBombPos(def);
+      addParticle({
+        type: "smoke",
+        x: bp.x - def.dx * 14 * SF, y: bp.y - 18 * SF,
+        vx: -def.dx * rand(8, 26), vy: rand(-26, -8),
+        size: rand(12, 20) * SF, rot: rand(0, 6.28), vr: rand(-0.6, 0.6),
+        life: 0, maxLife: rand(0.3, 0.5),
+        color: "207,200,232"
+      });
+      if (Math.random() < 0.6) {
+        addParticle({
+          type: "spark",
+          x: bp.x + def.dx * 16 * SF, y: bp.y - 30 * SF,
+          vx: rand(-30, 30), vy: rand(-46, -10),
+          size: rand(4, 7) * SF, rot: rand(0, 6.28), vr: rand(-8, 8),
+          life: 0, maxLife: rand(0.18, 0.3),
+          color: Math.random() < 0.5 ? "#ffd23e" : "#ff9d3c"
+        });
+      }
+    }
+    if (def.t >= def.throwDur) {
+      def.burst = true;
+      burstSmokeBomb(def);
+    }
+  } else if (def.job === "bomber") {
+    // 연막이 계속 뭉게뭉게 피어오른다. 몹을 밀어내는 대신, 숨어
+    // 있는 동안 못 찾아 헤매는 쪽은 몬스터 이동에서 처리한다.
+    def.trailT -= dt;
+    if (!reduced && def.trailT <= 0) {
+      def.trailT = 0.11;
+      var ba = rand(0, Math.PI * 2), bd = Math.sqrt(Math.random());
+      addParticle({
+        type: "smoke",
+        x: def.x + Math.cos(ba) * def.radius * 0.85 * bd,
+        y: def.y - 24 * SF + Math.sin(ba) * def.radius * 0.5 * bd,
+        vx: rand(-16, 16), vy: rand(-34, -16),
+        size: rand(26, 46) * SF, rot: rand(0, 6.28), vr: rand(-0.5, 0.5),
+        life: 0, maxLife: rand(0.8, 1.3),
+        color: Math.random() < 0.4 ? "230,224,255"
+             : Math.random() < 0.6 ? "207,200,232" : "168,160,200"
+      });
+    }
+    // 못 찾고 두리번거리는 몹 머리 위에 가끔 "?"가 뜬다
+    def.questionT -= dt;
+    if (def.questionT <= 0) {
+      def.questionT = rand(0.4, 0.8);
+      if (heroInSmoke()) {
+        var lost = aliveMonsters().filter(function (m) {
+          return !m.isBoss && m.type !== "gold" &&
+            dist(def.x, def.y, m.x, m.y) < def.radius * 2.1;
+        });
+        if (lost.length) {
+          var qm = lost[Math.floor(Math.random() * lost.length)];
+          addFloater("?", qm.x, monCenterY(qm) - 54 * SF, 26, "#cfc8e8");
+        }
+      }
+    }
+  } else if (def.job === "mage") {
+    def.trailT -= dt;
+    if (!reduced && def.trailT <= 0) {
+      def.trailT = 0.06;
+      addParticle({
+        type: Math.random() < 0.5 ? "spark" : "dot",
+        x: hero.x + rand(-34, 34) * SF, y: hero.y - rand(0, 54) * SF,
+        vx: rand(-18, 18), vy: rand(-72, -34),
+        size: rand(4, 8) * SF, rot: rand(0, 6.28), vr: rand(-7, 7),
+        life: 0, maxLife: rand(0.35, 0.6),
+        color: Math.random() < 0.4 ? "#ffffff" : pal().light, grav: 0.05
+      });
+    }
+  }
+  if (def.t >= def.dur) {
+    // 연막이 걷히는 순간 마지막 연기 한 줄기가 흩어진다
+    if (def.job === "bomber" && !reduced) {
+      for (var ei = 0; ei < 6; ei++) {
+        addParticle({
+          type: "smoke",
+          x: def.x + rand(-0.7, 0.7) * def.radius,
+          y: def.y - rand(6, 44) * SF,
+          vx: rand(-24, 24), vy: rand(-40, -20),
+          size: rand(24, 40) * SF, rot: rand(0, 6.28), vr: rand(-0.5, 0.5),
+          life: 0, maxLife: rand(0.6, 1),
+          color: "207,200,232"
+        });
+      }
+    }
+    hero.defense = null;
+  }
 }
 
 function castSkill(kind) {
@@ -216,22 +618,47 @@ function castSkill(kind) {
   cooldowns[kind] = effectiveCooldown(kind);
   // 직업 스킬 목표: 사거리 안 가장 가까운 젤리 (궁수는 카드로 늘어난
   // 현재 화살 거리 기준이라, 거리 밖 젤리를 노려 화살이 못 닿지 않는다)
-  var jobTargetRange = currentJob === "archer"
-    ? skill.range * archerRangeMul() * SF + 48 : skill.range + 48;
-  var target = (kind === "star" || kind === "lime") ? nearestMonster()
+  var jobTargetRange = currentJob === "archer" && skill.range
+    ? skill.range * archerRangeMul() * SF + 48 : (skill.range || 200) + 48;
+  // 방어 스킬은 투사체가 아니라 방향만 잡는다. 마법사 순간이동은
+  // 목표를 보지 않고, 나머지는 가까운 몹 쪽을 본다.
+  var target = kind === "star" ? nearestMonster()
+             : kind === "lime" ? (currentJob === "mage" ? null
+                                  : nearestMonster(320 * SF))
              : kind === "spin" ? (currentJob === "archer" ? nearestMonster() : null)
              : kind === "kick" ? nearestMonster(SKILLS.kick.range + 48)
              : nearestMonster(jobTargetRange);
   if (target) hero.face = target.x >= hero.x ? 1 : -1;
-  // 폭탄술사 던지기 스킬은 준비 동작 동안 손에 슬리퍼가 돌아와 있어야
-  // 던지는 순간 손에서 날아가는 모습이 된다.
+  // 전사 방패돌진 방향: 직접 이동 중이면 그 방향, 아니면 가까운
+  // 몹 쪽, 그것도 없으면 보고 있는 쪽으로 돌진한다.
+  var defenseDir = null;
+  if (kind === "lime") {
+    var moveVec = manualInputActive() ? inputVector()
+                : autoHunt && currentJob !== "warrior" ? autoVec
+                : { x: 0, y: 0 }; // AUTO 전사는 몹 쪽으로 돌진해 밀어낸다
+    var moveMag = Math.sqrt(moveVec.x * moveVec.x + moveVec.y * moveVec.y);
+    if (moveMag > 0.22) {
+      defenseDir = { x: moveVec.x / moveMag, y: moveVec.y / moveMag };
+    } else if (target) {
+      var tdx = target.x - hero.x, tdy = monCenterY(target) - heroCenterY();
+      var tlen = Math.sqrt(tdx * tdx + tdy * tdy) || 1;
+      defenseDir = { x: tdx / tlen, y: tdy / tlen };
+    } else {
+      defenseDir = { x: hero.face, y: 0 };
+    }
+    if (currentJob === "warrior") hero.face = defenseDir.x >= 0 ? 1 : -1;
+  }
+  // 폭탄술사 던지기·연막 스킬은 준비 동작 동안 손에 슬리퍼가
+  // 돌아와 있어야 던지는 모습이 된다.
   if (currentJob === "bomber" &&
-      (kind === "job" || kind === "star" || kind === "spin" || kind === "ult")) {
+      (kind === "job" || kind === "star" || kind === "lime" ||
+       kind === "spin" || kind === "ult")) {
     restoreBomberHand();
   }
   hero.action = { kind: kind, t: 0, fired: false, target: target, trailT: 0,
-                  face: hero.face,
-                  ang: target ? Math.atan2(monCenterY(target) - heroCenterY(), target.x - hero.x)
+                  face: hero.face, defenseDir: defenseDir,
+                  ang: defenseDir ? Math.atan2(defenseDir.y, defenseDir.x)
+                      : target ? Math.atan2(monCenterY(target) - heroCenterY(), target.x - hero.x)
                               : (hero.face > 0 ? 0 : Math.PI) };
   playSfx(kind + "Cast");
   updateSkillButtons(true);
@@ -274,6 +701,9 @@ function fireSkill(kind, target) {
   } else if (kind === "star" && currentJob !== "mage") {
     // 별 마법 대체 직업 스킬 (마법사는 아래 기존 유도 별 그대로)
     fireStarJobSkill(target);
+  } else if (kind === "lime") {
+    // 방어 스킬(4번): 투사체 없이 직업별 방어를 켠다
+    fireDefenseSkill(target);
   } else if (kind === "spin") {
     // 땅찍기(5번): 직업마다 다르다. 피해·쿨타임은 SKILLS.spin 공통.
     // 전사 금빛 충격파 / 궁수 부채꼴 화살비 / 폭탄술사 대폭발 /
@@ -366,12 +796,12 @@ function fireSkill(kind, target) {
       scheduleFx(0.62, function () {
         if (!reduced) { shake = Math.max(shake, 6); hitStop = Math.max(hitStop, 0.035); }
       });
-    } else { // bomber: 큰 폭탄슬리퍼가 떨어져 대폭발, 주변 젤리를 날려버린다
+    } else { // bomber: 큰 폭탄가 떨어져 대폭발, 주변 젤리를 날려버린다
       throwBomberHand(0.72); // 던진 순간 손이 빈다
       var bx = Math.max(52, Math.min(W - 52, hero.x + hero.face * 46 * SF));
       var by = hero.y - 10 * SF;
       bombDropFx(bx, by, 0, 0.22, 124 * SF);
-      addFloater("폭탄슬리퍼 대폭발!", hero.x, hero.y - 124 * SF, 33, "#ff9d3c");
+      addFloater("폭탄 대폭발!", hero.x, hero.y - 124 * SF, 33, "#ff9d3c");
       (function (ex, ey, er) {
         scheduleFx(0.22, function () {
           playSfx("spinSlam");
@@ -568,7 +998,7 @@ function fireSkill(kind, target) {
     else { tx = sx + hero.face * 320; ty = sy; }
     var dx2 = tx - sx, dy2 = ty - sy;
     var len = Math.sqrt(dx2 * dx2 + dy2 * dy2) || 1;
-    playSfx(kind === "star" ? "starLaunch" : "limeLaunch");
+    playSfx("starLaunch"); // 마법사 별 마법만 투사체로 날아간다
     projectiles.push({
       kind: kind, x: sx, y: sy,
       vx: (dx2 / len) * skill.projSpeed, vy: (dy2 / len) * skill.projSpeed,
@@ -666,8 +1096,9 @@ function updateSlippers(dt) {
   });
 }
 
-// ---------- 직업 기본 공격 (자동 발동) ----------
-// 기존 스킬 버튼 5종은 그대로 두고, 직업 기본 공격이 그 위에 얹힌다.
+// ---------- 직업 기본 공격 (AUTO 켰을 때만 자동 발동) ----------
+// 기존 스킬 버튼은 그대로 두고, 직업 기본 공격이 그 위에 얹힌다.
+// AUTO가 꺼져 있으면 기본 공격은 나가지 않고 버튼 공격만 나간다.
 // 전사 부채꼴 휘두르기 / 궁수 관통 화살 / 마법사 무리 중심 별비 /
 // 폭탄술사 투척 폭발(+연쇄 카드). 수치는 BALANCE.jobs, 강화는 mods.job.
 function basicCooldown() {
@@ -846,19 +1277,40 @@ function fireBasicAttack() {
     hero.face = atarget.x >= hero.x ? 1 : -1;
     // 발사 포즈(6번 프레임)를 짧게 재생하고, 방향은 쏜 쪽으로 고정한다.
     // hero.action이 아니므로 이동 속도는 그대로다(걷기 방해 없음).
-    hero.archerPoseT = 0.13;
-    hero.archerFace = hero.face;
-    hero.archerAng = baseAng;
+    // 빛화살 난사 중이면 난사 포즈를 덮지 않는다.
+    if (!(hero.action && hero.action.kind === "star")) {
+      hero.archerPoseT = 0.13;
+      hero.archerPoseScale = 1;
+      hero.archerFace = hero.face;
+      hero.archerAng = baseAng;
+    }
     playSfx("basicArcher");
-    var arrows = 1 + mods.job.extra;
-    for (var ai = 0; ai < arrows; ai++) {
-      var off = arrows === 1 ? 0 : (ai - (arrows - 1) / 2) * 0.15;
-      var a2 = baseAng + off;
+    // 기본 화살은 언제나 한 발이다. '소용돌이 화살' 카드를 고르면
+    // 개수가 늘어나는 대신 그 한 발이 주인공 주변을 휘감으며 점점
+    // 크게 돈다. 빛화살 난사(3번, 조준 방향 부채꼴 연사)와 겹치지
+    // 않게 주변 전체를 쓸어내는 궤적이라, 붙은 젤리 정리에 강하다.
+    var swirl = mods.job.swirl || 0;
+    if (swirl > 0) {
+      archerSwirlDir = -archerSwirlDir; // 쏠 때마다 회전 방향 번갈아
+      basicProjectiles.push({ kind: "arrow", swirl: swirl,
+        x: hero.x + Math.cos(baseAng) * 34 * SF,
+        y: cy + Math.sin(baseAng) * 34 * SF,
+        vx: Math.cos(baseAng) * basic.projSpeed,
+        vy: Math.sin(baseAng) * basic.projSpeed,
+        life: 0, traveled: 34 * SF,
+        maxDist: (700 + 130 * (swirl - 1)) * SF,
+        swirlAng: baseAng, swirlDir: archerSwirlDir,
+        swirlR: 34 * SF, swirlMaxR: (132 + 24 * (swirl - 1)) * SF,
+        swirlSpin: 8.8 + 0.5 * (swirl - 1),
+        trailT: 0, hitSet: [], rot: baseAng, design: currentSlipper });
+    } else {
       basicProjectiles.push({ kind: "arrow",
-        x: hero.x + Math.cos(a2) * 34 * SF, y: cy + Math.sin(a2) * 34 * SF,
-        vx: Math.cos(a2) * basic.projSpeed, vy: Math.sin(a2) * basic.projSpeed,
+        x: hero.x + Math.cos(baseAng) * 34 * SF,
+        y: cy + Math.sin(baseAng) * 34 * SF,
+        vx: Math.cos(baseAng) * basic.projSpeed,
+        vy: Math.sin(baseAng) * basic.projSpeed,
         life: 0, traveled: 34 * SF, maxDist: archerArrowRange(basic.range),
-        trailT: 0, hitSet: [], rot: a2, design: currentSlipper });
+        trailT: 0, hitSet: [], rot: baseAng, design: currentSlipper });
     }
     return true;
   }
@@ -903,9 +1355,9 @@ function fireBasicAttack() {
     design: currentSlipper });
   return true;
 }
-// ---------- 직업 스킬 (1번 버튼, 자동 기본 공격의 강화판) ----------
-// 전사 왕슬리퍼 큰 내려찍기 / 궁수 관통 화살 3발 / 마법사 강화 별비 /
-// 폭탄술사 폭탄슬리퍼 3개 차례로 폭발. 수치는 BALANCE.jobs[].skill,
+// ---------- 직업 스킬 (2번 버튼, 기본 공격의 강화판) ----------
+// 전사 왕슬리퍼 큰 내려찍기 / 궁수 관통 화살 한 발 / 마법사 강화 별비 /
+// 폭탄술사 폭탄 3개 차례로 폭발. 수치는 BALANCE.jobs[].skill,
 // 강화는 레벨업 카드(jobUp -> mods.skillMul.job)만 적용된다.
 function fireJobSkill(target) {
   var sk = jobBalance().skill;
@@ -968,18 +1420,17 @@ function fireJobSkill(target) {
     var at = aimTarget(sk.range * archerRangeMul() * SF);
     var baseAng = aimAngle(at);
     hero.archerPoseT = Math.max(hero.archerPoseT, 0.16);
+    hero.archerPoseScale = 1;
     hero.archerFace = hero.face;
     hero.archerAng = baseAng;
-    playSfx("archerVolley"); // 시위 팅팅팅 + 화살 바람
-    // 슬리퍼 화살 3발 부채꼴 관통 (빛 활은 포즈가 그린다)
-    [-sk.spread, 0, sk.spread].forEach(function (off) {
-      var a2 = baseAng + off;
-      basicProjectiles.push({ kind: "jobArrow",
-        x: hero.x + Math.cos(a2) * 36 * SF, y: cy + Math.sin(a2) * 36 * SF,
-        vx: Math.cos(a2) * sk.projSpeed, vy: Math.sin(a2) * sk.projSpeed,
-        life: 0, traveled: 36 * SF, maxDist: archerArrowRange(sk.range),
-        trailT: 0, hitSet: [], rot: a2, design: currentSlipper });
-    });
+    playSfx("archerPierce"); // 굵은 시위 한 번 + 묵직한 화살 바람
+    // 슬리퍼 화살 한 발만 굵게 일직선 관통 (빛 활은 포즈가 그린다.
+    // 여러 발 부채꼴은 3번 빛화살 난사 몫)
+    basicProjectiles.push({ kind: "jobArrow",
+      x: hero.x + Math.cos(baseAng) * 36 * SF, y: cy + Math.sin(baseAng) * 36 * SF,
+      vx: Math.cos(baseAng) * sk.projSpeed, vy: Math.sin(baseAng) * sk.projSpeed,
+      life: 0, traveled: 36 * SF, maxDist: archerArrowRange(sk.range),
+      trailT: 0, hitSet: [], rot: baseAng, design: currentSlipper });
     return;
   }
   if (currentJob === "mage") {
@@ -1006,7 +1457,7 @@ function fireJobSkill(target) {
     });
     return;
   }
-  // bomber: 폭탄슬리퍼 3개를 가까운 젤리들에게 던져 차례로 폭발
+  // bomber: 폭탄 3개를 가까운 젤리들에게 던져 차례로 폭발
   var sorted = aliveMonsters().slice().sort(function (a, b) {
     return dist(hero.x, cy, a.x, monCenterY(a)) - dist(hero.x, cy, b.x, monCenterY(b));
   }).filter(function (m) {
@@ -1081,13 +1532,16 @@ function fireStarJobSkill(target) {
                      : (act && act.ang != null ? act.ang : (hero.face > 0 ? 0 : Math.PI));
     hero.face = Math.cos(baseAng) >= 0 ? 1 : -1;
     if (act) { act.ang = baseAng; act.face = hero.face; }
-    hero.archerPoseT = Math.max(hero.archerPoseT, 0.2);
+    var volleyN = barrageCount();
+    // 마지막 화살이 나갈 때까지 발사 포즈를 유지한다. 동작이 끝난
+    // 뒤에도 남은 시간만큼 발사(6) 프레임으로 이어진다.
+    hero.archerPoseT = Math.max(hero.archerPoseT, (volleyN - 1) * 0.045 + 0.16);
+    hero.archerPoseScale = 1.18;
     hero.archerFace = hero.face;
     hero.archerAng = baseAng;
     playSfx("archerBarrage"); // 시위가 빠르게 이어지는 난사 소리
     addFloater("빛화살 난사!", hero.x, hero.y - 124 * SF, 31, "#2ee6a8");
     var volleyHitSet = [];
-    var volleyN = barrageCount();
     var volleyOffs = [];
     for (var vi = 0; vi < volleyN; vi++) {
       volleyOffs.push((vi - (volleyN - 1) / 2) * 0.34);
@@ -1105,7 +1559,7 @@ function fireStarJobSkill(target) {
     });
     return;
   }
-  // bomber: 폭탄슬리퍼 5개를 주변에 뿌려 차례로 폭발시킨다.
+  // bomber: 폭탄 5개를 주변에 뿌려 차례로 폭발시킨다.
   // 한 마리는 한 번만 맞는다 (피해 배율 0.55).
   throwBomberHand(0.62); // 뿌리는 순간 손이 빈다
   playSfx("basicBombThrow");
@@ -1134,10 +1588,15 @@ function updateBasicAttack(dt) {
     });
     due.forEach(explodeBlast);
   }
-  basicCd -= dt;
-  if (basicCd <= 0 && hero.hitT <= 0) {
-    if (fireBasicAttack()) basicCd = basicCooldown();
-    else basicCd = 0.12; // 사거리 안에 젤리가 생기면 바로 쏜다
+  // 기본 공격은 AUTO를 켰을 때만 자동으로 나간다. AUTO가 꺼져 있으면
+  // 스킬 버튼을 눌러야 공격이 나가고, 아무것도 안 누르면 가만히 있는다.
+  // (위 예정 폭발·아래 투사체 갱신은 수동 스킬 것도 포함이라 항상 돈다.)
+  if (autoHunt) {
+    basicCd -= dt;
+    if (basicCd <= 0 && hero.hitT <= 0) {
+      if (fireBasicAttack()) basicCd = basicCooldown();
+      else basicCd = 0.12; // 사거리 안에 젤리가 생기면 바로 쏜다
+    }
   }
   // 투사체 (화살 관통 / 폭탄 포물선)
   basicProjectiles.forEach(function (p) {
@@ -1150,11 +1609,28 @@ function updateBasicAttack(dt) {
       // 이동해 사거리 끝 지점에 정확히 닿고, 다음 프레임에 사라진다.
       var remain = p.maxDist - p.traveled;
       if (remain <= 0) { p.spent = true; return; }
-      var speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy) || 1;
-      var move = Math.min(speed * dt, remain);
-      p.x += (p.vx / speed) * move;
-      p.y += (p.vy / speed) * move;
-      p.traveled += move;
+      var prevX = p.x, prevY = p.y;
+      if (p.swirl) {
+        // 주인공을 중심으로 돌며 반경이 점점 커진다. 중심이 주인공이라
+        // 이동하면서도 주변을 계속 쓸어내고, 궤적 길이를 다 쓰면 사라진다.
+        p.swirlAng += p.swirlDir * p.swirlSpin * dt;
+        p.swirlR = Math.min(p.swirlMaxR, p.swirlR + 250 * SF * dt);
+        p.x = hero.x + Math.cos(p.swirlAng) * p.swirlR;
+        p.y = heroCenterY() + Math.sin(p.swirlAng) * p.swirlR * 0.85;
+        var stepX = p.x - prevX, stepY = p.y - prevY;
+        var step = Math.sqrt(stepX * stepX + stepY * stepY);
+        p.traveled += step;
+        if (dt > 0 && step > 0.01) {
+          p.vx = stepX / dt; p.vy = stepY / dt;
+          p.rot = Math.atan2(stepY, stepX);
+        }
+      } else {
+        var speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy) || 1;
+        var move = Math.min(speed * dt, remain);
+        p.x += (p.vx / speed) * move;
+        p.y += (p.vy / speed) * move;
+        p.traveled += move;
+      }
       p.trailT -= dt;
       if (!reduced && p.trailT <= 0) {
         p.trailT = 0.03;
@@ -1168,14 +1644,26 @@ function updateBasicAttack(dt) {
         ? jobBalance().skill.hitWidth * SF
         : p.kind === "starArrow" ? 34 * SF
         : jobBalance().basic.hitWidth * mods.job.sizeMul * SF;
+      // 소용돌이 화살은 빠르게 돌아 프레임 사이를 건너뛸 수 있어
+      // 이전 위치와 중간 지점까지 함께 판정한다 (한 마리는 한 번만).
+      var samples = p.swirl
+        ? [[prevX, prevY], [(prevX + p.x) / 2, (prevY + p.y) / 2], [p.x, p.y]]
+        : [[p.x, p.y]];
+      var velLen = Math.sqrt(p.vx * p.vx + p.vy * p.vy) || 1;
       aliveMonsters().slice().forEach(function (m) {
         if (p.hitSet.indexOf(m) >= 0) return;
-        if (dist(p.x, p.y, m.x, monCenterY(m)) < width + targetBonus(m) * 0.6) {
+        var hit = false;
+        for (var si2 = 0; si2 < samples.length; si2++) {
+          if (dist(samples[si2][0], samples[si2][1], m.x, monCenterY(m)) <
+              width + targetBonus(m) * 0.6) { hit = true; break; }
+        }
+        if (hit) {
           p.hitSet.push(m);
           playSfx("arrowHit");
           damageMonster(m, p.kind === "jobArrow" ? "job"
                          : p.kind === "starArrow" ? "star" : "basic",
-                        p.x - p.vx * 0.06, p.y - p.vy * 0.06,
+                        p.x - (p.vx / velLen) * 34 * SF,
+                        p.y - (p.vy / velLen) * 34 * SF,
                         p.kind === "starArrow" ? 0.7 : 1);
         }
       });
@@ -1211,8 +1699,10 @@ function updateBasicAttack(dt) {
     // 폭탄은 기존 수명 그대로다.
     if (p.spent) return false;
     var isArrow = p.kind === "arrow" || p.kind === "jobArrow" || p.kind === "starArrow";
+    // 소용돌이 화살은 벽 근처에서 궤도가 화면 밖으로 나가도 주인공
+    // 중심으로 돌아오므로 경계 밖이라고 지우지 않는다.
     return (isArrow || p.life < (p.maxLife || 1.1)) &&
-           p.x > -60 && p.x < W + 60 && p.y > -80 && p.y < H + 60;
+           (p.swirl || (p.x > -60 && p.x < W + 60 && p.y > -80 && p.y < H + 60));
   });
 }
 function drawBasicProjectile(p) {
@@ -1227,10 +1717,10 @@ function drawBasicProjectile(p) {
     tail.addColorStop(1, "rgba(46,230,168,.85)");
     ctx.fillStyle = tail;
     ctx.beginPath();
-    ctx.ellipse(-42 * SF, 0, 42 * SF, 5.5 * SF, 0, 0, Math.PI * 2);
+    ctx.ellipse(-42 * SF, 0, 42 * SF, (p.kind === "jobArrow" ? 8.5 : 5.5) * SF, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = "rgba(217,255,241,.9)";
-    ctx.lineWidth = 2 * SF;
+    ctx.lineWidth = (p.kind === "jobArrow" ? 3.4 : 2) * SF;
     ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(-72 * SF, 0);
@@ -1240,10 +1730,10 @@ function drawBasicProjectile(p) {
     // 고른 슬리퍼 디자인이 빙글빙글 돌며 날아간다 (민트 글로우)
     drawSlipperDesign(p.x + Math.cos(p.rot) * 16 * SF,
                       p.y + Math.sin(p.rot) * 16 * SF,
-                      (p.kind === "jobArrow" ? 56 : p.kind === "starArrow" ? 52 : 48) * SF,
+                      (p.kind === "jobArrow" ? 64 : p.kind === "starArrow" ? 52 : p.swirl ? 54 : 48) * SF,
                       p.rot + (reduced ? 0 : p.life * 13),
                       p.design, "rgba(46,230,168,.95)");
-  } else { // bomb: 큰 슬리퍼 + 폭탄 캡 + 심지 불꽃, 그림자는 착탄 지점
+  } else { // bomb: 신발 위에 얹힌 화난 폭탄이 포물선으로 날아간다
     if (p.t < 0) return; // 아직 던져지지 않은 직업 스킬 폭탄
     var bt = Math.min(1, p.t / p.dur);
     var gx = p.sx + (p.tx - p.sx) * bt;
@@ -1258,33 +1748,97 @@ function drawBasicProjectile(p) {
     ctx.beginPath();
     ctx.ellipse(p.tx, p.ty + 26 * SF, 30 * SF * (0.5 + bt * 0.5), 10 * SF * (0.5 + bt * 0.5), 0, 0, Math.PI * 2);
     ctx.stroke();
-    // 고른 슬리퍼 디자인이 회전하며 날아가고 주황 글로우가 붙는다
-    drawSlipperDesign(p.x, p.y, (p.kind === "jobBomb" ? 60 : 54) * SF, p.rot, p.design, "rgba(255,157,60,.95)");
-    // 폭탄 캡 + 심지 불꽃 (슬리퍼와 같이 돈다)
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(p.rot);
-    ctx.fillStyle = "#272136";
-    ctx.strokeStyle = "#1b1b18";
-    ctx.lineWidth = 2.2 * SF;
-    ctx.beginPath();
-    ctx.arc(4 * SF, -6 * SF, 13 * SF, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = "#ffd23e";
-    ctx.lineWidth = 2.6 * SF;
-    ctx.beginPath();
-    ctx.moveTo(8 * SF, -17 * SF);
-    ctx.quadraticCurveTo(16 * SF, -25 * SF, 21 * SF, -21 * SF);
-    ctx.stroke();
-    ctx.fillStyle = "#ffd23e";
-    drawStarShape(22 * SF, -21 * SF, (reduced ? 6 : 6 + Math.sin(timeNow * 24) * 2) * SF, timeNow * 8);
-    ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,.85)";
-    ctx.beginPath();
-    ctx.arc(-1 * SF, -10 * SF, 3.6 * SF, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    // 얼굴이 있는 그림이라 빙글 돌리지 않고 살짝 흔들리며 날아간다.
+    // 던질 때 기록한 디자인(p.design)의 장착 신발 위에 폭탄이 앉는다.
+    drawBombOnSlipper(p.x, p.y, (p.kind === "jobBomb" ? 54 : 48) * SF,
+                      reduced ? 0 : Math.sin(p.life * 11) * 0.18,
+                      p.tx < p.sx, "rgba(255,157,60,.95)", p.design);
   }
 }
 
 // ---------- HUD ----------
+var hudCache = {};
+function setText(el, key, value) {
+  if (hudCache[key] !== value) { hudCache[key] = value; el.textContent = value; }
+}
+function fmtTime(sec) {
+  var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+  return m + ":" + (s < 10 ? "0" : "") + s;
+}
+function updateHud(force) {
+  var hearts = Math.max(0, Math.ceil(hero.hp / TOUCH_DAMAGE));
+  if (force || hudCache.hearts !== hearts) {
+    hudCache.hearts = hearts;
+    heartSpans.forEach(function (span, i) {
+      span.className = "heart" + (i < hearts ? "" : " off");
+    });
+  }
+  setText(levelBadge, "level", "Lv." + level);
+  // 클리어 전에는 3분 카운트다운(마지막 30초는 붉게), 클리어 후 무한
+  // 구간에서는 생존 시간 카운트업으로 바뀐다
+  var remain = Math.max(0, BALANCE.stageDuration - elapsed);
+  setText(timerEl, "timer", endless ? fmtTime(elapsed) : fmtTime(Math.ceil(remain)));
+  var danger = !endless && remain <= 30 && state === "playing";
+  if (hudCache.danger !== danger) {
+    hudCache.danger = danger;
+    timerEl.classList.toggle("danger", danger);
+  }
+  var stagePct = endless ? 100 : Math.min(100, (elapsed / BALANCE.stageDuration) * 100);
+  if (force || Math.abs((hudCache.stagePct || 0) - stagePct) > 0.4) {
+    hudCache.stagePct = stagePct;
+    stageFillEl.style.width = stagePct + "%";
+  }
+  setText(waveLabel, "wave", dungeonDef().name + " " +
+    (bossAlive() ? "보스전" : endless ? "∞W" + wave : "W" + wave));
+  setText(killCountEl, "kills", String(kills));
+  setText(coinCountEl, "coins", String(Math.floor(runCoins)));
+  var showCombo = combo >= 3 && comboTimer > 0;
+  if (hudCache.showCombo !== showCombo) {
+    hudCache.showCombo = showCombo;
+    comboLabelEl.classList.toggle("hidden", !showCombo);
+  }
+  if (showCombo) setText(comboLabelEl, "combo", combo + " COMBO");
+  var comboHot = combo >= 10;
+  if (hudCache.comboHot !== comboHot) {
+    hudCache.comboHot = comboHot;
+    comboLabelEl.classList.toggle("hot", comboHot);
+  }
+  var bossPassed = bossSpawned || endless;
+  if (hudCache.bossPassed !== bossPassed) {
+    hudCache.bossPassed = bossPassed;
+    stageProgressEl.classList.toggle("boss-passed", bossPassed);
+  }
+  var pct = Math.min(100, (exp / expNeed(level)) * 100);
+  if (force || Math.abs((hudCache.expPct || 0) - pct) > 0.5) {
+    hudCache.expPct = pct;
+    expFill.style.width = pct + "%";
+  }
+}
+function updateSkillButtons(force) {
+  Object.keys(SKILLS).forEach(function (kind) {
+    var btn = skillBtns[kind];
+    var remain = cooldowns[kind];
+    var frac = remain > 0 ? remain / effectiveCooldown(kind) : 0;
+    btn.style.setProperty("--cd", frac.toFixed(3));
+    var cooling = remain > 0.03;
+    if (force || btn.classList.contains("cooling") !== cooling) {
+      btn.classList.toggle("cooling", cooling);
+    }
+    if (cooling) {
+      var label = kind === "ult" ? String(Math.ceil(remain)) : remain.toFixed(1);
+      var numEl = btn.querySelector(".cd-num");
+      if (numEl.textContent !== label) numEl.textContent = label;
+    }
+    if (kind === "ult") {
+      btn.classList.toggle("locked", !transformed);
+      btn.classList.toggle("ready", transformed && remain <= 0);
+      var ultAriaName = currentJob === "mage" ? "필살기" : jobDef().ultName + " 필살기";
+      var aria = !transformed ? ultAriaName + ", 레벨 " + TRANSFORM_LEVEL + " 해금"
+               : remain > 0 ? ultAriaName + " 쿨타임 중" : ultAriaName + " 쓰기";
+      if (btn.getAttribute("aria-label") !== aria) btn.setAttribute("aria-label", aria);
+      btn.setAttribute("aria-disabled", transformed ? "false" : "true");
+    }
+  });
+}
+
+// ---------- update ----------

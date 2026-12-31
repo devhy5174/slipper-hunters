@@ -1,84 +1,10 @@
 // ============================================================
 // src/ui/screens.js
-// 화면 전환과 UI 동작: 시작/종료/결과, 타이틀->메인, 상점·마이페이지 렌더링,
-// 일시정지, 캐릭터/던전/직업 적용, 조이스틱·키보드 입력 연결.
-//
-// 로딩 순서 주의: index.html의 <script> 순서대로 실행되며 전역 변수를 공유한다.
-// 파일 순서를 바꾸거나 모듈로 바꾸면 깨질 수 있다.
-// 랭킹 화면(내 기록 한 줄, 닉네임 입력, 리스트만 드래그 스크롤)도 여기 있다.
+// 결과·인트로·닉네임·로그인·도움말·랭킹·상점·마이페이지 화면.
+// 로딩 순서: index.html의 <script> 순서대로 실행되며 전역 변수를 공유한다.
 // ============================================================
-
-function refreshTotalCoins() {
-  var total = loadTotalCoins();
-  var el = document.getElementById("totalCoins");
-  if (el) el.textContent = String(total);
-  var shopEl = document.getElementById("shopCoins");
-  if (shopEl) shopEl.textContent = String(total);
-  return total;
-}
-function startGame() {
-  // 일시정지에서 다시 시작하면 버려지는 판의 기록·코인을 먼저 확정한다
-  if (state === "playing" || state === "paused" || state === "levelup") {
-    commitRunRecords();
-  }
-  bankRunCoins();
-  musicUnlocked = true;
-  ensureAudio(); // the start tap is the gesture that unlocks audio
-  // 보스는 판마다 젤리왕/젤리 여왕 번갈아 (첫 판은 젤리왕)
-  var runIndex = 0;
-  try {
-    runIndex = parseInt(window.localStorage.getItem(RUN_STORAGE_KEY), 10) || 0;
-    window.localStorage.setItem(RUN_STORAGE_KEY, String(runIndex + 1));
-  } catch (err) { /* storage unavailable: king every time */ }
-  nextBossKind = runIndex % 2 === 0 ? "king" : "queen";
-  recordsBefore = Records.load(); // 신기록 판정 기준
-  recordsCommitted = false;
-  lastRecordResult = null;
-  resetGame();
-  state = "playing";
-  playSfx("start");
-  startBgm();
-  startOverlay.classList.add("hidden");
-  jobOverlay.classList.add("hidden");
-  dexOverlay.classList.add("hidden");
-  if (typeof shopOverlay !== "undefined" && shopOverlay) shopOverlay.classList.add("hidden");
-  if (typeof myOverlay !== "undefined" && myOverlay) myOverlay.classList.add("hidden");
-  if (typeof rankOverlay !== "undefined" && rankOverlay) rankOverlay.classList.add("hidden");
-  dungeonOverlay.classList.add("hidden");
-  overOverlay.classList.add("hidden");
-  levelOverlay.classList.add("hidden");
-  pauseOverlay.classList.add("hidden");
-  pauseBtn.classList.remove("hidden");
-  // 대표 젤리를 첫 스폰에 섞어 고른 던전이 시작하자마자 보이게 한다
-  if (dungeonDef().signature) spawnMonster(dungeonDef().signature);
-  else spawnMonster();
-  spawnMonster();
-  addFloater(dungeonDef().name, W / 2, H * 0.24, 40, "#c4a6ff",
-             "WAVE 1 · " + jobDef().name + " — 3분 안에 보스 처치!");
-}
-// 판 종료는 체력 소진("hp")이나 클리어 전 시간 초과("time")뿐이다.
-// 보스 처치는 클리어 후 무한 성장으로 이어지므로 여기서 끝나지 않는다.
-function endRun(reason) {
-  if (runEnded) return;
-  runEnded = true;
-  endReason = reason || "hp";
-  state = "ending";
-  endingT = 0.85;
-  pauseBtn.classList.add("hidden");
-  pauseOverlay.classList.add("hidden");
-  levelOverlay.classList.add("hidden");
-  stopBgm();
-  hero.action = null;
-  if (hero.whirl) hero.face = hero.whirl.face;
-  hero.whirl = null;
-  hero.whirlLean = 0;
-  playSfx("gameOver", 0.3);
-  if (endReason === "time") {
-    showBanner("시간 초과!", "보스를 시간 안에 못 잡았어", false);
-  }
-  updateHud(true);
-}
 function showResult() {
+  saveGrowthFromRun();
   state = "over";
   var earned = Math.floor(runCoins);
   // 코인은 벌 때마다 이미 적립됐고, 여기서는 남은 몫만 마저 적립한다.
@@ -124,9 +50,25 @@ function openDungeonSelect() {
   playSfx("blip");
   startOverlay.classList.add("hidden");
   overOverlay.classList.add("hidden");
+  jobOverlay.classList.add("hidden");
   dungeonOverlay.classList.remove("hidden");
+  renderDungeonCards();
+  // 보스를 잡아 새로 열린 던전이 있으면 여기서 자물쇠가 풀리는 연출을 보여준다
+  var pending = progressState.pendingUnlock;
+  if (pending && isDungeonUnlocked(pending)) {
+    renderDungeonCards(pending);
+    playSfx("levelUp", 0.15);
+    if (dungeonUnlockTimer) clearTimeout(dungeonUnlockTimer);
+    dungeonUnlockTimer = setTimeout(function () {
+      dungeonUnlockTimer = null;
+      markPendingUnlockSeen(pending);
+      applyDungeon(pending, true); // 새로 열린 던전을 바로 골라준다
+      var msg = document.getElementById("dungeonLockMsg");
+      if (msg) msg.textContent = DUNGEONS[pending].name + " 던전이 열렸어! 바로 시작할 수 있어.";
+    }, reduced ? 120 : 1500);
+  }
 }
-// 타이틀 화면에서 '게임 시작하기'를 누르면 캐릭터 고르는 메인으로.
+// 타이틀 화면에서 '게스트로 시작하기'를 누르면 캐릭터 고르는 메인으로.
 // 타이틀은 처음 들어올 때만 보이고, 게임 뒤 메인으로 돌아올 때는
 // 캐릭터 선택 화면이 바로 나온다.
 function enterMainFromTitle() {
@@ -135,7 +77,182 @@ function enterMainFromTitle() {
   titleOverlay.classList.add("hidden");
   startOverlay.classList.remove("hidden");
 }
-document.getElementById("titleStartBtn").addEventListener("click", enterMainFromTitle);
+// 닉네임은 인트로에 입력란을 두지 않고, 게스트/로그인 버튼을 누르면
+// 뜨는 팝업에서 정한 뒤 들어간다 (랭킹 화면에는 입력란이 없다).
+// 게스트는 규칙 검사와 중복 확인을 통과해야 하고, 로그인은 규칙
+// 검사만 하고 기기에 저장해 둔다. 중복 확인은 로그인 뒤 기록이
+// 합쳐질 때 이뤄져서, 내 계정 이름을 새 기기에서 다시 적어도
+// 막히지 않는다.
+var titleStartBtn = document.getElementById("titleStartBtn");
+var titleLoginBtn = document.getElementById("titleLoginBtn");
+var loginOverlay = document.getElementById("loginOverlay");
+var loginNotice = document.getElementById("loginNotice");
+var nickPopup = document.getElementById("nickPopup");
+var nickInput = document.getElementById("nickPopupInput");
+var nickConfirmBtn = document.getElementById("nickPopupConfirmBtn");
+var nickCancelBtn = document.getElementById("nickPopupCancelBtn");
+var nickMode = "guest"; // "guest" | "login"
+var nickReturnToLogin = false; // 로그인 화면에서 열었으면 취소 시 그리로
+var nickReturnFocus = null;
+var nickBusy = false;
+function setNickMsg(text, kind) {
+  var msg = document.getElementById("nickPopupMsg");
+  msg.textContent = text || "";
+  msg.className = "nick-popup-msg" + (kind ? " " + kind : "");
+  nickInput.classList.toggle("invalid", kind === "error");
+}
+function openNickPopup(mode, returnToLogin, returnFocus) {
+  ensureAudio();
+  playSfx("blip");
+  nickMode = mode;
+  nickReturnToLogin = !!returnToLogin;
+  nickReturnFocus = returnFocus || null;
+  document.getElementById("nickPopupSub").textContent = mode === "login"
+    ? "랭킹에 올라갈 이름이야. 로그인하면 계정에 고정돼."
+    : "랭킹에 올라갈 이름이야. 정하면 바로 들어갈 수 있어.";
+  nickConfirmBtn.textContent = mode === "login" ? "로그인하러 가기" : "시작하기";
+  // 저장된 닉네임을 채워준다. 규칙이 생기기 전 이름(ㄴㅇㅇㄷ 등)은
+  // 다시 정하게 안내한다.
+  var ranking = Ranking.load();
+  nickInput.value = ranking.nickname || "";
+  if (ranking.nickname && !validNicknameOf(ranking))
+    setNickMsg("지금 닉네임은 규칙에 안 맞아서 랭킹에 올릴 수 없어. 새 닉네임으로 바꿔줘.", "error");
+  else setNickMsg("");
+  nickPopup.classList.remove("hidden");
+  nickInput.focus();
+  var len = nickInput.value.length;
+  try { nickInput.setSelectionRange(len, len); } catch (e) {}
+}
+function closeNickPopup() {
+  nickPopup.classList.add("hidden");
+}
+function cancelNickPopup() {
+  if (nickBusy) return;
+  playSfx("blip");
+  closeNickPopup();
+  if (nickReturnToLogin) {
+    loginOverlay.classList.remove("hidden");
+    loginOverlay.scrollTop = 0;
+  }
+  if (nickReturnFocus) nickReturnFocus.focus();
+}
+function proceedAfterNickname() {
+  closeNickPopup();
+  if (nickMode === "login") {
+    // 카카오/구글 선택 화면을 보여준다. 게스트도 랭킹 등록은 되니까,
+    // 로그인은 기록 보관·닉네임 고정·기기 이동 안내로 설명한다.
+    // Supabase 키가 없으면 준비 중이라고만 알려주고 로그인된 척하지 않는다.
+    loginNotice.textContent = "";
+    loginOverlay.classList.remove("hidden");
+    loginOverlay.scrollTop = 0;
+  } else {
+    loginOverlay.classList.add("hidden");
+    enterMainFromTitle();
+  }
+}
+function setNickBusy(busy) {
+  nickBusy = busy;
+  nickConfirmBtn.disabled = busy;
+  nickCancelBtn.disabled = busy;
+  nickInput.disabled = busy;
+  nickConfirmBtn.textContent = busy ? "확인 중…"
+    : (nickMode === "login" ? "로그인하러 가기" : "시작하기");
+}
+function confirmNickname() {
+  if (nickBusy) return;
+  ensureAudio();
+  var raw = nickInput.value.trim();
+  if (!raw) {
+    setNickMsg("닉네임을 먼저 적어줘. 랭킹에 올라갈 이름이야.", "error");
+    nickInput.focus();
+    return;
+  }
+  var checked = NicknameRules.check(raw);
+  if (!checked.ok) {
+    setNickMsg(checked.msg, "error");
+    nickInput.focus();
+    return;
+  }
+  if (checked.name === validNicknameOf(Ranking.load())) {
+    setNickMsg("");
+    proceedAfterNickname();
+    return;
+  }
+  if (nickMode === "login") {
+    Ranking.setNickname(checked.name);
+    setNickMsg("");
+    proceedAfterNickname();
+    return;
+  }
+  setNickBusy(true);
+  CloudSync.registerNickname(checked.name).then(function (res) {
+    setNickBusy(false);
+    if (res.ok) {
+      Ranking.setNickname(checked.name);
+      setNickMsg("");
+      CloudSync.push();
+      proceedAfterNickname();
+      return;
+    }
+    if (res.code === "duplicate")
+      setNickMsg("이미 다른 헌터가 쓰는 닉네임이야. 다른 이름으로 해봐.", "error");
+    else if (res.code === "invalid")
+      setNickMsg(res.msg || "그 닉네임은 쓸 수 없어. 다른 이름으로 해봐.", "error");
+    else
+      setNickMsg("닉네임을 등록하지 못했어. 인터넷 연결을 확인하고 다시 눌러봐.", "error");
+    nickInput.focus();
+  });
+}
+titleStartBtn.addEventListener("click", function () {
+  openNickPopup("guest", false, titleStartBtn);
+});
+titleLoginBtn.addEventListener("click", function () {
+  openNickPopup("login", false, titleLoginBtn);
+});
+nickConfirmBtn.addEventListener("click", confirmNickname);
+nickCancelBtn.addEventListener("click", cancelNickPopup);
+nickInput.addEventListener("input", function () { setNickMsg(""); });
+nickInput.addEventListener("keydown", function (e) {
+  if (e.key === "Enter") { e.preventDefault(); confirmNickname(); }
+  else if (e.key === "Escape") { e.preventDefault(); cancelNickPopup(); }
+});
+nickPopup.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") { e.preventDefault(); cancelNickPopup(); }
+});
+nickPopup.addEventListener("click", function (e) {
+  if (e.target === nickPopup) cancelNickPopup(); // 바깥쪽을 누르면 취소
+});
+document.getElementById("loginBackBtn").addEventListener("click", function () {
+  playSfx("blip");
+  loginOverlay.classList.add("hidden");
+});
+function tryLogin(provider, label) {
+  playSfx("blip");
+  loginNotice.textContent = label + " 로그인으로 이동 중이야…";
+  CloudSync.signIn(provider).then(function (result) {
+    if (result === "unconfigured") {
+      loginNotice.textContent = label + " 로그인은 아직 준비 중이야. 게스트로 놀아도 랭킹 등록은 할 수 있어!";
+    } else if (result === "error") {
+      loginNotice.textContent = label + " 로그인을 시작하지 못했어. 잠시 뒤 다시 눌러봐.";
+    }
+  });
+}
+document.getElementById("loginKakaoBtn").addEventListener("click", function () {
+  tryLogin("kakao", "카카오");
+});
+document.getElementById("loginGoogleBtn").addEventListener("click", function () {
+  tryLogin("google", "구글");
+});
+document.getElementById("loginGuestBtn").addEventListener("click", function () {
+  loginOverlay.classList.add("hidden");
+  openNickPopup("guest", true, document.getElementById("loginGuestBtn"));
+});
+// 캐릭터 고르는 화면 왼쪽 위 버튼: 게임 인트로(타이틀)로 돌아간다
+document.getElementById("startBackBtn").addEventListener("click", function () {
+  playSfx("blip");
+  startOverlay.classList.add("hidden");
+  titleOverlay.classList.remove("hidden");
+});
 document.getElementById("startBtn").addEventListener("click", openDungeonSelect);
 document.getElementById("dungeonNextBtn").addEventListener("click", openJobSelect);
 document.getElementById("dungeonBackBtn").addEventListener("click", function () {
@@ -154,13 +271,32 @@ document.getElementById("dexBackBtn").addEventListener("click", function () {
   playSfx("blip");
   dexOverlay.classList.add("hidden");
 });
+// 도감 탭: 몬스터 / 스킬 / 카드 전환
+var dexTabs = [
+  { tab: document.getElementById("dexTabMonster"), pane: document.getElementById("dexPaneMonster") },
+  { tab: document.getElementById("dexTabSkill"), pane: document.getElementById("dexPaneSkill") },
+  { tab: document.getElementById("dexTabCard"), pane: document.getElementById("dexPaneCard") }
+];
+dexTabs.forEach(function (entry) {
+  entry.tab.addEventListener("click", function () {
+    playSfx("blip");
+    dexTabs.forEach(function (other) {
+      var on = other === entry;
+      other.tab.setAttribute("aria-selected", on ? "true" : "false");
+      other.pane.hidden = !on;
+    });
+    dexOverlay.scrollTop = 0;
+  });
+});
 var helpOverlay = document.getElementById("helpOverlay");
-document.getElementById("helpBtn").addEventListener("click", function () {
+function openHelp() {
   ensureAudio();
   playSfx("blip");
   helpOverlay.classList.remove("hidden");
   helpOverlay.scrollTop = 0;
-});
+}
+document.getElementById("helpBtn").addEventListener("click", openHelp);
+document.getElementById("mainHelpBtn").addEventListener("click", openHelp);
 document.getElementById("helpBackBtn").addEventListener("click", function () {
   playSfx("blip");
   helpOverlay.classList.add("hidden");
@@ -222,7 +358,9 @@ document.getElementById("dataBackBtn").addEventListener("click", function () {
 
 // ---------- 랭킹 화면 ----------
 var rankOverlay = document.getElementById("rankOverlay");
-var RANK_SLOTS = 10; // 서버 랭킹이 붙어도 같은 틀에 1~10위부터 채운다
+var RANK_SLOTS = 10; // 빈 순위는 10위까지 빈자리 틀로 채운다
+var serverRankEntries = null; // 서버 목록 (연결 전/실패 시 null)
+var myServerRank = null; // 상위 100명 밖일 때 내 순위
 function escHtml(s) {
   return String(s).replace(/[&<>"']/g, function (c) {
     return { "&": "&amp;", "<": "&lt;", ">": "&gt;",
@@ -234,17 +372,15 @@ function fmtScore(n) {
     .replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 // entries: [{ nickname, score, level, kills, timeSec, bossKills,
-//             dungeon, job, character, isMe }] 점수 내림차순.
-// 지금은 내 기록 한 줄만 넘기고, 서버 랭킹이 붙으면 서버 응답
-// 배열을 그대로 넘기면 된다. 빈 순위는 빈자리 틀로 채운다.
+//             dungeon, job, character, isMe, rankLabel? }] 점수 내림차순.
 function renderRankingList(entries) {
   var list = document.getElementById("rankList");
   var total = Math.max(RANK_SLOTS, entries.length);
   var html = "";
   for (var i = 0; i < total; i++) {
     var rank = i + 1;
-    var badgeCls = rank <= 3 ? " r" + rank : "";
     var e = entries[i];
+    var badgeCls = rank <= 3 && !(e && e.rankLabel) ? " r" + rank : "";
     if (!e) {
       html += '<li class="rank-row empty">'
         + '<span class="rank-badge' + badgeCls + '">' + rank + '</span>'
@@ -257,9 +393,10 @@ function renderRankingList(entries) {
     var where = [e.dungeon, e.job].filter(Boolean).join(" · ");
     var charId = CHARACTERS[e.character] ? e.character : "brown";
     html += '<li class="rank-row' + (e.isMe ? " me" : "") + '">'
-      + '<span class="rank-badge' + badgeCls + '">' + rank + '</span>'
+      + '<span class="rank-badge' + badgeCls + '">'
+      + escHtml(e.rankLabel || rank) + '</span>'
       + '<span class="rank-avatar" data-char="' + charId + '">'
-      + '<img src="src/assets/rank-face-' + charId + '.webp" alt="" /></span>'
+      + '<img src="assets/rank-face-' + charId + '.webp" alt="" /></span>'
       + '<span class="rank-main">'
       + '<span class="rank-name"><span class="nick">'
       + escHtml(e.nickname || "나") + '</span>'
@@ -281,27 +418,94 @@ function renderRankingList(entries) {
   document.getElementById("rankEmptyMsg")
     .classList.toggle("hidden", entries.length > 0);
 }
-function myRankingEntries(ranking) {
-  if (!ranking.best) return [];
+function myLocalEntry(ranking) {
+  if (!ranking.best) return null;
   var e = ranking.best;
-  return [{ nickname: ranking.nickname.trim() || "나", score: e.score,
-            level: e.level, kills: e.kills, timeSec: e.timeSec,
-            bossKills: e.bossKills, dungeon: e.dungeon, job: e.job,
-            character: e.character || currentChar,
-            legacy: !!e.legacy, isMe: true }];
+  return { nickname: validNicknameOf(ranking) || "나", score: e.score,
+           level: e.level, kills: e.kills, timeSec: e.timeSec,
+           bossKills: e.bossKills, dungeon: e.dungeon, job: e.job,
+           character: e.character || currentChar,
+           legacy: !!e.legacy, isMe: true };
 }
+// 서버 목록에 내 기록을 합친다. 서버에 내 행이 이미 있으면 그 행을
+// 쓰되, 방금 세운 최고 기록이 더 높으면 그걸로 보여준다. 아직 서버에
+// 없으면(미등록·오프라인) 점수 위치에 끼워서 보여준다.
+function mergedRankingEntries(ranking) {
+  var mine = myLocalEntry(ranking);
+  if (!serverRankEntries) return mine ? [mine] : [];
+  var entries = serverRankEntries.slice();
+  var myIdx = -1;
+  entries.forEach(function (e, i) { if (e.isMe) myIdx = i; });
+  if (myIdx >= 0) {
+    if (mine && mine.score > entries[myIdx].score) {
+      entries[myIdx] = mine;
+      entries.sort(function (a, b) { return b.score - a.score; });
+    } else if (mine) {
+      entries[myIdx].nickname = mine.nickname; // 닉네임 바꾼 직후 반영
+    }
+    return entries;
+  }
+  if (!mine) return entries;
+  var pos = entries.length;
+  for (var i = 0; i < entries.length; i++) {
+    if (mine.score > entries[i].score) { pos = i; break; }
+  }
+  if (pos < entries.length || entries.length < 100) {
+    entries.splice(pos, 0, mine);
+  } else {
+    mine.rankLabel = myServerRank ? String(myServerRank) : "—";
+    entries.push(mine);
+  }
+  return entries;
+}
+// 닉네임 입력은 시작 버튼 팝업에서만 한다. 여기서는 내 이름과 상태만 보여준다.
 function renderRanking() {
   var ranking = Ranking.load();
-  var input = document.getElementById("rankNickname");
-  if (document.activeElement !== input) input.value = ranking.nickname;
-  renderRankingList(myRankingEntries(ranking));
+  var registered = validNicknameOf(ranking);
+  document.getElementById("rankMyNickName").textContent =
+    registered || "아직 없어";
+  var status = document.getElementById("rankNickStatus");
+  if (!registered) {
+    status.textContent = ranking.nickname
+      ? "지금 닉네임은 규칙에 안 맞아서 랭킹에 올릴 수 없어. 인트로에서 시작 버튼을 눌러 새 닉네임으로 바꿔줘."
+      : "인트로에서 시작 버튼을 눌러 닉네임을 정하면 이 기록이 랭킹에 올라가.";
+  } else if (!CloudSync.configured()) {
+    status.textContent = "서버 연결 전이라 지금은 이 기기에만 저장돼. 연결되면 게스트도 이 닉네임으로 바로 등록돼.";
+  } else if (CloudSync.isLoggedIn()) {
+    status.textContent = "로그인 계정에 닉네임이 고정돼 있어. 다른 기기에서도 같은 이름으로 올라가.";
+  } else {
+    status.textContent = "게스트로 등록된 닉네임이야. 로그인하면 다른 기기에서도 이 이름을 그대로 쓸 수 있어.";
+  }
+  renderRankingList(mergedRankingEntries(ranking));
+}
+function refreshServerRanking() {
+  if (!CloudSync.configured()) return;
+  CloudSync.fetchRanking().then(function (entries) {
+    if (!entries) return;
+    serverRankEntries = entries;
+    var mine = myLocalEntry(Ranking.load());
+    var inList = entries.some(function (e) { return e.isMe; });
+    if (mine && !inList && entries.length >= 100
+        && mine.score <= entries[entries.length - 1].score) {
+      CloudSync.fetchMyRank(mine.score).then(function (rank) {
+        myServerRank = rank;
+        if (!rankOverlay.classList.contains("hidden")) renderRanking();
+      });
+    }
+    if (!rankOverlay.classList.contains("hidden")) renderRanking();
+  });
 }
 function openRanking() {
   ensureAudio();
   playSfx("blip");
+  var ranking = Ranking.load();
   renderRanking();
   rankOverlay.classList.remove("hidden");
   document.getElementById("rankScroll").scrollTop = 0;
+  // 등록된 닉네임이 있으면 최신 최고 기록을 먼저 올리고 목록을 받는다
+  if (CloudSync.configured() && validNicknameOf(ranking))
+    CloudSync.push().then(refreshServerRanking);
+  else refreshServerRanking();
 }
 document.getElementById("rankBtn").addEventListener("click", openRanking);
 document.getElementById("rankBackBtn").addEventListener("click", function () {
@@ -309,10 +513,14 @@ document.getElementById("rankBackBtn").addEventListener("click", function () {
   rankOverlay.classList.add("hidden");
   renderStartRecords();
 });
-// 닉네임은 적는 즉시 이 기기에 저장되고 내 행 이름에 바로 반영된다.
-document.getElementById("rankNickname").addEventListener("input", function (e) {
-  var ranking = Ranking.setNickname(e.target.value);
-  renderRankingList(myRankingEntries(ranking));
+// 서버에 올리다 중복이 걸리면(로그인 뒤 합쳐진 경우 등) 닉네임을
+// 정하는 팝업으로 안내한다.
+document.addEventListener("ranking-duplicate", function () {
+  var text = "이미 다른 헌터가 쓰는 닉네임이라 서버에 올리지 못했어. 인트로에서 시작 버튼을 눌러 닉네임을 바꿔줘.";
+  if (!rankOverlay.classList.contains("hidden"))
+    document.getElementById("rankNickStatus").textContent = text;
+  if (!nickPopup.classList.contains("hidden"))
+    setNickMsg(text, "error");
 });
 
 // ---------- 코인 상점 + 마이페이지 ----------
@@ -343,7 +551,7 @@ function equippedPreviewHtml() {
   var shoe = equippedCosmetic("shoe");
   var jibbit = equippedCosmetic("jibbit");
   var base = shoe ? (shoe.icon || shoe.img)
-    : "src/assets/slipper-design/icon-basic.webp";
+    : "assets/slipper-design/icon-basic.webp";
   return '<img src="' + base + '" alt="" />'
     + (jibbit ? '<img class="jibbit-ov" src="' + jibbit.img + '" alt="" />' : "");
 }
@@ -497,11 +705,13 @@ function renderShop(msg) {
   });
 }
 function renderMyPage() {
+  growthState = loadGrowth();
+  progressState = loadProgress();
   document.getElementById("myProfile").innerHTML =
     '<img class="sprite my-char-img" src="' + CHARACTERS[currentChar].dir + '/wave-1.webp" alt="" />'
     + '<div class="my-who"><span class="my-char-name">' + CHAR_NAMES[currentChar] + "</span>"
     + '<span class="my-job"><span class="job-dot" style="background:' + jobDef().color + '"></span>'
-    + jobDef().name + " · " + jobDef().weapon + "</span>"
+    + jobDef().name + " · " + jobDef().weapon + " · Lv." + growthState.level + "</span>"
     + '<div class="my-equip"><span class="my-slip"><span class="slip-wrap">'
     + equippedPreviewHtml()
     + "</span>장착 신발 <b>" + equippedShoeName() + "</b></span>"
@@ -509,10 +719,19 @@ function renderMyPage() {
     + "<span>발자국 효과 <b>" + equippedName("footprint") + "</b></span>"
     + "</div></div>";
   var r = Records.load();
+  var expLeft = Math.max(0, Math.ceil(expNeed(growthState.level) - growthState.exp));
+  var unlockedNames = progressState.unlocked.map(function (id) {
+    return DUNGEONS[id].name;
+  }).join(" · ");
   document.getElementById("myStats").innerHTML =
     '<div class="my-stat coin" style="grid-column:1/-1"><div class="num"><span class="coin-dot" aria-hidden="true"></span>'
     + loadTotalCoins() + '</div><div class="cap">보유 코인</div></div>'
-    + '<div class="my-stat"><div class="num">Lv.' + r.bestLevel + '</div><div class="cap">최고 레벨</div></div>'
+    + '<div class="my-stat"><div class="num">Lv.' + growthState.level + '</div><div class="cap">현재 레벨 · 다음 판에도 이어짐</div></div>'
+    + '<div class="my-stat"><div class="num">' + expLeft + '</div><div class="cap">다음 레벨까지 EXP</div></div>'
+    + '<div class="my-stat" style="grid-column:1/-1"><div class="num">'
+    + progressState.unlocked.length + ' / ' + DUNGEON_ORDER.length + '</div>'
+    + '<div class="cap">열린 던전 · ' + unlockedNames + '</div></div>'
+    + '<div class="my-stat"><div class="num">Lv.' + Math.max(r.bestLevel, growthState.level) + '</div><div class="cap">최고 레벨</div></div>'
     + '<div class="my-stat"><div class="num">' + r.bestKills + '</div><div class="cap">최다 처치</div></div>'
     + '<div class="my-stat"><div class="num">' + fmtTime(r.bestTimeSec) + '</div><div class="cap">최장 생존</div></div>'
     + '<div class="my-stat"><div class="num">' + r.clears + '회</div><div class="cap">클리어 횟수</div></div>';
@@ -647,10 +866,44 @@ window.addEventListener("keydown", function (e) {
     else if (state === "paused") resumeGame();
   }
 });
-// 던전 선택 (전부 열려 있음, 선택 기억)
+// 던전 선택 (차례로 해금, 선택 기억)
 var dungeonCards = Array.prototype.slice.call(document.querySelectorAll(".dungeon-card"));
+var dungeonUnlockTimer = null;
+function renderDungeonCards(unlockingId) {
+  progressState = loadProgress();
+  if (!isDungeonUnlocked(currentDungeon)) currentDungeon = highestUnlockedDungeon();
+  dungeonCards.forEach(function (card) {
+    var id = card.getAttribute("data-dungeon");
+    if (!card.getAttribute("data-base-label")) {
+      card.setAttribute("data-base-label", card.getAttribute("aria-label") || DUNGEONS[id].name);
+    }
+    var unlocked = isDungeonUnlocked(id);
+    var unlocking = id === unlockingId && unlocked;
+    var on = id === currentDungeon && unlocked && !unlocking;
+    card.classList.toggle("locked", !unlocked);
+    card.classList.toggle("unlocking", unlocking);
+    card.classList.toggle("selected", on);
+    card.setAttribute("aria-checked", on ? "true" : "false");
+    card.setAttribute("aria-disabled", unlocked ? "false" : "true");
+    var lockText = card.querySelector(".lock-text");
+    if (lockText) lockText.textContent = unlocking ? "열렸다!" : "잠김";
+    if (!unlocked) {
+      var prev = previousDungeonId(id);
+      card.setAttribute("aria-label", DUNGEONS[id].name + ", 잠김. " +
+        (prev ? DUNGEONS[prev].name + " 보스를 잡으면 열려요" : "아직 열리지 않았어요"));
+    } else if (unlocking) {
+      card.setAttribute("aria-label", DUNGEONS[id].name + ", 방금 열렸어요");
+    } else {
+      card.setAttribute("aria-label", card.getAttribute("data-base-label"));
+    }
+  });
+  var msg = document.getElementById("dungeonLockMsg");
+  if (msg && unlockingId) {
+    msg.textContent = DUNGEONS[unlockingId].name + " 던전 자물쇠가 풀리고 있어!";
+  }
+}
 function applyDungeon(id, save) {
-  if (!DUNGEONS[id]) id = "field";
+  if (!DUNGEONS[id] || !isDungeonUnlocked(id)) id = highestUnlockedDungeon();
   currentDungeon = id;
   // 어디서든 지금 고른 던전이 보이게 버튼 글자에 이름을 붙인다
   document.getElementById("dungeonNextBtn").textContent =
@@ -659,28 +912,37 @@ function applyDungeon(id, save) {
     "던전 고르기 · " + DUNGEONS[id].name;
   document.getElementById("jobBackBtn").textContent =
     "던전 다시 고르기 · " + DUNGEONS[id].name;
-  dungeonCards.forEach(function (card) {
-    var on = card.getAttribute("data-dungeon") === id;
-    card.classList.toggle("selected", on);
-    card.setAttribute("aria-checked", on ? "true" : "false");
-  });
+  renderDungeonCards();
   if (save) {
     try { window.localStorage.setItem(DUNGEON_STORAGE_KEY, id); } catch (err) { /* ignore */ }
   }
 }
 dungeonCards.forEach(function (card) {
   card.addEventListener("click", function () {
-    applyDungeon(card.getAttribute("data-dungeon"), true);
+    var id = card.getAttribute("data-dungeon");
+    if (!isDungeonUnlocked(id)) {
+      var prev = previousDungeonId(id);
+      var msg = document.getElementById("dungeonLockMsg");
+      if (msg) {
+        msg.textContent = prev
+          ? DUNGEONS[prev].name + " 보스를 잡으면 " + DUNGEONS[id].name + "이 열려!"
+          : "아직 열리지 않은 던전이야.";
+      }
+      card.classList.remove("locked-shake");
+      void card.offsetWidth; // 흔들림 애니메이션 재시작
+      card.classList.add("locked-shake");
+      playSfx("blip");
+      return;
+    }
+    var lockMsg = document.getElementById("dungeonLockMsg");
+    if (lockMsg) lockMsg.textContent = "";
+    applyDungeon(id, true);
     playSfx("selectBrown");
   });
 });
 applyDungeon(currentDungeon, false);
 document.getElementById("jobStartBtn").addEventListener("click", startGame);
-document.getElementById("jobBackBtn").addEventListener("click", function () {
-  playSfx("blip");
-  jobOverlay.classList.add("hidden");
-  dungeonOverlay.classList.remove("hidden");
-});
+document.getElementById("jobBackBtn").addEventListener("click", openDungeonSelect);
 document.getElementById("restartBtn").addEventListener("click", startGame);
 function goToMain() {
   // stop the run cleanly and return to character select.
@@ -690,6 +952,7 @@ function goToMain() {
     commitRunRecords();
   }
   bankRunCoins(); // 자동사냥 중 메인으로 나가도 번 코인은 보유 코인에 남는다
+  saveGrowthFromRun();
   playSfx("blip");
   stopBgm();
   state = "ready";
@@ -713,6 +976,15 @@ document.getElementById("changeCharBtn").addEventListener("click", goToMain);
 // ---------- character select ----------
 var charCards = Array.prototype.slice.call(document.querySelectorAll(".char-card"));
 var limeSkillLabel = document.getElementById("limeSkillLabel");
+// 4번 방어 버튼 이름·접근성: 직업마다 다르고, 마법사는 캐릭터
+// 빛 색(라임빛·민트빛·초록빛·복숭아빛 순간이동)이 앞에 붙는다.
+function updateDefenseButton() {
+  if (limeSkillLabel) limeSkillLabel.textContent = jobDef().defenseLabel;
+  if (skillBtns.lime) {
+    skillBtns.lime.setAttribute("aria-label",
+      jobDef().name + " 방어 스킬 " + defenseName() + " 쓰기");
+  }
+}
 function applyCharacter(id, save) {
   if (!CHARACTERS[id]) id = "brown";
   currentChar = id;
@@ -728,9 +1000,7 @@ function applyCharacter(id, save) {
     if (img && !on) img.src = img.getAttribute("data-wave-dir") + "/wave-1.webp";
   });
   if (typeof cardWaveTick !== "undefined") cardWaveTick = 0;
-  limeSkillLabel.textContent = id === "silver" ? "민트 빛" : id === "boy" ? "초록 빛" : id === "blonde" ? "복숭아 빛" : "라임 빛";
-  skillBtns.lime.setAttribute("aria-label",
-    id === "silver" ? "민트 빛 마법 쓰기" : id === "boy" ? "초록 빛 마법 쓰기" : id === "blonde" ? "복숭아 빛 마법 쓰기" : "라임 빛 마법 쓰기");
+  updateDefenseButton(); // 마법사 순간이동 빛 색 이름 갱신
   if (save) {
     try { window.localStorage.setItem(CHAR_STORAGE_KEY, id); } catch (err) { /* ignore */ }
   }
@@ -752,13 +1022,20 @@ var spinSkillLabel = document.getElementById("spinSkillLabel");
 var ultSkillLabel = document.getElementById("ultSkillLabel");
 function applyJob(id, save) {
   if (!JOB_DEFS[id]) id = "warrior";
-  currentJob = id;
-  if (hero) { hero.bomberEmptyT = 0; hero.bomberPopT = 0; }
+  if (id !== currentJob) {
+    saveGrowthFromRun(currentJob); // 이전 직업 전용 성장을 먼저 저장
+    currentJob = id;
+    loadJobGrowth(id); // 새 직업 전용 성장을 불러온다
+    saveGrowthFromRun(id);
+  } else {
+    currentJob = id;
+  }
+  if (hero) { hero.bomberEmptyT = 0; hero.bomberPopT = 0; hero.defense = null; }
   document.body.classList.toggle("job-warrior", id === "warrior");
   document.body.classList.toggle("job-archer", id === "archer");
   document.body.classList.toggle("job-mage", id === "mage");
   document.body.classList.toggle("job-bomber", id === "bomber");
-  // 1번 버튼 이름·아이콘(아이콘은 body.job-* CSS)이 직업마다 바뀐다
+  // 2번 버튼 이름·아이콘(아이콘은 body.job-* CSS)이 직업마다 바뀐다
   if (jobSkillLabel) jobSkillLabel.textContent = JOB_DEFS[id].skillLabel;
   if (skillBtns.job) {
     skillBtns.job.setAttribute("aria-label",
@@ -771,6 +1048,8 @@ function applyJob(id, save) {
       ? "별 마법 쓰기"
       : JOB_DEFS[id].name + " " + JOB_DEFS[id].starName + " 쓰기");
   }
+  // 방어 스킬(4번) 버튼도 직업 이름·아이콘으로 바뀐다
+  updateDefenseButton();
   // 땅찍기(5번)·필살기(6번) 버튼도 직업 이름으로 바뀐다
   // (마법사는 회전 땅찍기/필살기 그대로)
   if (spinSkillLabel) spinSkillLabel.innerHTML = JOB_DEFS[id].spinLabel;
@@ -853,6 +1132,7 @@ function joyFromEvent(e) {
 }
 joystickEl.addEventListener("pointerdown", function (e) {
   e.preventDefault();
+  markManualControl();
   joy.active = true;
   joy.id = e.pointerId;
   joystickEl.classList.add("active");
@@ -882,48 +1162,14 @@ Object.keys(skillBtns).forEach(function (kind) {
   btn.addEventListener("pointerdown", function (e) {
     e.preventDefault();
     suppressClickUntil = Date.now() + 500;
+    markManualControl();
     castSkill(kind);
   });
   btn.addEventListener("click", function () {
     if (Date.now() < suppressClickUntil) return;
+    markManualControl();
     castSkill(kind); // keyboard activation
   });
 });
 
 // ---------- input: keyboard ----------
-var KEYMAP = {
-  KeyW: "up", ArrowUp: "up", KeyS: "down", ArrowDown: "down",
-  KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right"
-};
-var SKILL_KEYS = { Digit1: "job", Digit2: "kick", Digit3: "star", Digit4: "lime", Digit5: "spin", Digit6: "ult" };
-document.addEventListener("keydown", function (e) {
-  if (e.target && e.target.closest && e.target.closest(".under-row")) return;
-  if (KEYMAP[e.code]) {
-    keys[KEYMAP[e.code]] = true;
-    if (state === "playing") e.preventDefault();
-  } else if (state === "levelup" && (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3")) {
-    if (!e.repeat) chooseUpgrade(Number(e.code.slice(-1)) - 1);
-  } else if (SKILL_KEYS[e.code]) {
-    if (!e.repeat) castSkill(SKILL_KEYS[e.code]);
-  } else if (e.code === "KeyF") {
-    if (!e.repeat) { ensureAudio(); setAutoHunt(!autoHunt, true); }
-  } else if (e.code === "Space" && state === "playing") {
-    e.preventDefault();
-  } else if ((e.code === "Enter" || e.code === "Space") && (state === "ready" || state === "over")) {
-    if (e.target && e.target.tagName === "BUTTON") return; // native button activation
-    e.preventDefault();
-    if (state === "ready" && !titleOverlay.classList.contains("hidden")) enterMainFromTitle();
-    else if (state === "ready" && jobOverlay.classList.contains("hidden")) openJobSelect();
-    else startGame();
-  }
-});
-document.addEventListener("keyup", function (e) {
-  if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false;
-});
-window.addEventListener("blur", function () { keys = {}; });
-
-// ---------- 당겨서 새로고침 방지 ----------
-// 게임 화면을 아래로 끌어도 브라우저 새로고침이 일어나지 않게 한다.
-// 안쪽 목록(상점·도움말·설정 등)이 실제로 스크롤될 수 있을 때만
-// 드래그를 허용하고, 목록 맨 위에서 아래로 당기거나 스크롤할 곳이
-// 없을 때는 기본 동작을 막는다.
