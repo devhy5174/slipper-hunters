@@ -986,15 +986,34 @@ function renderShop(msg) {
       .join("");
   });
 }
+function loginProviderBadge() {
+  if (CloudSync.isLoggedIn()) {
+    var provider = CloudSync.getProvider();
+    if (provider === "google") {
+      return '<span class="login-badge login-badge-google" title="구글 로그인">'
+        + '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.2l6.7-6.7C35.8 2.4 30.3 0 24 0 14.7 0 6.7 5.5 2.7 13.6l7.8 6C12.4 13.3 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8C43.6 37.4 46.5 31.4 46.5 24.5z"/><path fill="#FBBC05" d="M10.5 28.4c-.6-1.7-.9-3.5-.9-5.4s.3-3.7.9-5.4l-7.8-6C1 14.6 0 19.2 0 24s1 9.4 2.7 13.4l7.8-6z"/><path fill="#34A853" d="M24 48c6.3 0 11.6-2.1 15.5-5.7l-7.5-5.8c-2.1 1.4-4.8 2.3-8 2.3-6.2 0-11.5-3.8-13.4-9.4l-7.8 6C6.7 42.5 14.7 48 24 48z"/></svg>'
+        + '</span>';
+    } else if (provider === "kakao") {
+      return '<span class="login-badge login-badge-kakao" title="카카오 로그인">'
+        + '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><rect width="48" height="48" rx="24" fill="#FEE500"/><path fill="#3C1E1E" d="M24 10c-8.8 0-16 5.6-16 12.5 0 4.5 2.9 8.4 7.3 10.7l-1.9 6.9 8-5.1c.8.1 1.7.2 2.6.2 8.8 0 16-5.6 16-12.5S32.8 10 24 10z"/></svg>'
+        + '</span>';
+    }
+    return '';
+  } else if (CloudSync.isGuest()) {
+    return '<span class="login-badge login-badge-guest">· 게스트로 플레이중</span>';
+  }
+  return '';
+}
 function renderMyPage() {
   growthState = loadGrowth();
   progressState = loadProgress();
+  var nick = CloudSync.getNickname() || CHAR_NAMES[currentChar];
   document.getElementById("myProfile").innerHTML =
     '<img class="sprite my-char-img" src="' +
     CHARACTERS[currentChar].dir +
     '/wave-1.webp" alt="" />' +
     '<div class="my-who"><span class="my-char-name">' +
-    CHAR_NAMES[currentChar] +
+    nick + " " + loginProviderBadge() +
     "</span>" +
     '<span class="my-job"><span class="job-dot" style="background:' +
     jobDef().color +

@@ -3856,6 +3856,16 @@ var CloudSync = (function () {
     isLoggedIn: function () {
       return !!user && !user.is_anonymous;
     },
+    getProvider: function () {
+      if (!user || user.is_anonymous) return null;
+      var id = user.identities;
+      if (id && id.length > 0) return id[0].provider;
+      var m = user.app_metadata;
+      return (m && m.provider) || null;
+    },
+    getNickname: function () {
+      return Ranking.load().nickname || "";
+    },
     isGuest: function () {
       return !!user && !!user.is_anonymous;
     },
